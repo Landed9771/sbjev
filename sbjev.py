@@ -832,10 +832,11 @@ def sentence_edges(jev: Jev, words: list[Word], seg: Segment, title: str) -> Non
     # crowd starts the segment on this cliffhanger, Jev counts it as content (eval set C: ~10 of 28 late
     # starts). Same idea as include_return_line at the other end.
     for _ in range(2):
-        if start_i > 0 and BREAK_TEASER.search(sents[start_i - 1].text) \
+        prev = sents[start_i - 1].text if start_i > 0 else ""
+        if start_i > 0 and (BREAK_TEASER.search(prev) or AD_OPENER.match(prev)) \
                 and sents[start_i].start - sents[start_i - 1].start < 12:
             start_i -= 1
-            seg.notes.append("includes the 'after the break' line")
+            seg.notes.append("includes the lead-in line (after the break / before we get started)")
         else:
             break
     seg.start = sents[start_i].start
@@ -900,6 +901,11 @@ def nebula_tags(words: list[Word]) -> list[Segment]:
     return out
 
 
+def patron_thanks_only(lines: list[Line], seg: Segment) -> bool:
+    text = " ".join(lines[i].text for i in range(seg.first, seg.last + 1))
+    return bool(PATRON_THANKS.search(text)) and not PLUG_ASK.search(text)
+
+
 SELFPROMO_RECHECK = float(os.environ.get("SBJEV_SELFPROMO_RECHECK", "0.6"))
 
 
@@ -945,6 +951,18 @@ BREAK_TEASER = re.compile(
     r"(break|interval|intermission|sponsors?|ads?|word from|message from)\b(?![\w-]|\s+(of|on|in)\b)"
     r"|\b(right after|after) (we|i) (thank|tell you about|hear from)\b"
     r"|\bquick word from\b|\bword from (our|today's|this video's) sponsor\b", re.I)
+
+
+# "Before we get started, you ought to know..." / "But first, ..." right before the ad is its opener
+AD_OPENER = re.compile(
+    r"^\W*(?:(?:but|and|so|now|okay|ok)\W+)*(?:before\s+(?:we|i)\s+(?:get\s+started|begin|start|dive\s+in|"
+    r"jump\s+in|get\s+into\s+(?:it|this|the\s+video)|go\s+any\s+further)|first\s+things\s+first|but\s+first)\b", re.I)
+
+# thanking patrons/supporters with no ask attached is credits (outro), not self-promotion
+PATRON_THANKS = re.compile(r"\b(thank|thanks|shout\s*-?\s*out|shoutout)\b[^.!?]{0,60}"
+                           r"\b(patrons?|supporters|members|patreon)\b", re.I)
+PLUG_ASK = re.compile(r"\b(join|become|consider|sign\s+up|check\s+(it|them)?\s*out|link|support\s+(us|me|the\s+"
+                      r"channel)|patreon\.com|subscribe\s+to)\b", re.I)
 
 
 SIGNOFF = re.compile(
@@ -1147,6 +1165,9 @@ def process(jev: Jev, vid: str, args) -> dict:
             segs.sort(key=lambda s: s.first)
     channel = video_info(vid).get("channel") or ""
 
+    # "Shout out to the channel patrons" with nothing to join or buy is credits, not self-promotion
+    segs = [s for s in segs if not (s.cat == "selfpromo" and patron_thanks_only(lines, s))]
+
     def finish(s: Segment) -> None:  # each segment's follow-up questions are independent of the others
         # 0.4: known third-party reads score <=0.26 (one outlier), creator-owned ones that never say
         # "my company" (CrunchLabs) land 0.42-0.53
@@ -1204,7 +1225,10 @@ def process(jev: Jev, vid: str, args) -> dict:
                 o.start = line_start  # word pick wandered off the chosen line
         o.end = duration
         # a sponsor read that closes the video is not the outro; start after it
-        sponsor_spans = [(s.start, s.end) for s in segs if s.cat in ("sponsor", "selfpromo")] + \
+        # only reads long enough to be kept: a 3 s "shout out to X for this project" sliver labelled sponsor
+        # was pushing the outro start past real sign-off sentences
+        sponsor_spans = [(s.start, s.end) for s in segs if s.cat in ("sponsor", "selfpromo")
+                         and s.end - s.start >= MIN_SECONDS[s.cat]] + \
                         [tuple(e["segment"]) for e in existing_segments(vid, ["sponsor", "selfpromo"])]
         for a, b in sponsor_spans:
             if a < o.end and b > o.start:
@@ -1213,8 +1237,14 @@ def process(jev: Jev, vid: str, args) -> dict:
         if duration - o.start < MIN_SECONDS["outro"]:
             o = None
     if "outro" in args.categories and o:
-        # anything line-labelled inside the sign-off ("subscribe", "come back Friday") is just the outro
-        segs = [s for s in segs if s.cat in ("sponsor", "selfpromo") or s.start < o.start - 1]
+        # like/comment requests at the end are their own SponsorBlock segments; the outro starts after the
+        # last of them (Jev's sign-off pick often lands on "let me know what you think in the comments")
+        tail = [s for s in segs if s.cat == "interaction" and o.start - 1 <= s.start < o.end]
+        if tail and max(s.end for s in tail) < o.end - MIN_SECONDS["outro"]:
+            o.start = max(o.start, max(s.end for s in tail))
+            o.notes.append("starts after the closing like/comment requests")
+        # anything else line-labelled inside the sign-off ("come back Friday") is just the outro
+        segs = [s for s in segs if s.cat in ("sponsor", "selfpromo", "interaction") or s.start < o.start - 1]
         segs.append(o)
     if "intro" in args.categories and (i := detect_intro(words, music)):
         segs.append(i)
