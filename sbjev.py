@@ -61,8 +61,16 @@ def load_config() -> dict:
 CONFIG = load_config()
 
 
+GATE_GAVE_UP = 75  # ytgate's exit code when it won't start a job (cooldown or budget)
+
+
 def ytdlp_cmd() -> list[str]:
-    """yt-dlp on PATH (e.g. installed with scoop/winget), else the pip-installed module."""
+    """yt-dlp on PATH (e.g. installed with scoop/winget), else the pip-installed module.
+    If a `ytgate` wrapper is on PATH (an optional local gateway that shares one YouTube
+    rate-limit budget between tools, same arguments as yt-dlp), go through that instead."""
+    if shutil.which("ytgate"):
+        # don't let a cooled-down gate hold the browser panel for hours; it exits 75 instead
+        return ["ytgate", "--gate-max-wait", "180"]
     return ["yt-dlp"] if shutil.which("yt-dlp") else [sys.executable, "-m", "yt_dlp"]
 
 CATEGORIES = {
@@ -175,7 +183,10 @@ def fetch_subs(video_id: str, cookies_from: str | None) -> tuple[list[Word], flo
             r = subprocess.run(base + args, capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode == 0:
                 return
-            if "429" not in r.stderr:
+            if r.returncode == GATE_GAVE_UP:
+                raise RuntimeError("YouTube downloads are paused by the local rate-limit gateway (cooldown "
+                                   "after a throttle). Try again in a few minutes.")
+            if "429" not in r.stderr or base[0] == "ytgate":  # the gateway already backed off
                 break
             print(f"    YouTube rate-limited captions, retrying in {wait or 20}s", file=sys.stderr)
         if "429" in r.stderr:

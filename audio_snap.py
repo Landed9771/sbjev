@@ -86,7 +86,8 @@ class AudioSnapper:
     def _download_audio(self) -> None:
         # videos with auto-dubbed tracks list several languages; the original
         # one is tagged "original" and is the only one that matches the captions
-        ytdlp = ["yt-dlp"] if shutil.which("yt-dlp") else [sys.executable, "-m", "yt_dlp"]
+        from sbjev import ytdlp_cmd  # one place decides yt-dlp vs. a local gateway
+        ytdlp = ytdlp_cmd()
         cmd = ytdlp + ["-q", "--no-warnings", "-f", "ba[format_note*=original]/ba",
                        "--retries", "10", "--fragment-retries", "10", "-o",
                        str(self.dir / "%(id)s.%(ext)s"), f"https://www.youtube.com/watch?v={self.video_id}"]
@@ -234,7 +235,8 @@ class AudioSnapper:
     def _download_video(self) -> None:
         vdir = self.dir.parent / "video"
         vdir.mkdir(exist_ok=True)
-        ytdlp = ["yt-dlp"] if shutil.which("yt-dlp") else [sys.executable, "-m", "yt_dlp"]
+        from sbjev import ytdlp_cmd  # one place decides yt-dlp vs. a local gateway
+        ytdlp = ytdlp_cmd()
         cmd = ytdlp + ["-q", "--no-warnings", "-f", "wv[ext=mp4]/wv", "--retries", "5",
                        "-o", str(vdir / "%(id)s.%(ext)s"), f"https://www.youtube.com/watch?v={self.video_id}"]
         if self.cookies_from:

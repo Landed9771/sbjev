@@ -10,6 +10,9 @@ from pathlib import Path
 
 import requests
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from sbjev import ytdlp_cmd  # noqa: E402
+
 CHANNELS = [
     "@LinusTechTips", "@veritasium", "@mkbhd", "@kurzgesagt", "@MarkRober", "@TechLinked",
     "@Mrwhosetheboss", "@JerryRigEverything", "@RealEngineering", "@wendoverproductions",
@@ -28,7 +31,7 @@ def main():
     first = int(sys.argv[3]) if len(sys.argv) > 3 else 4
     corpus = json.loads(OUT.read_text()) if OUT.exists() else {}
     for ch in channels:
-        r = subprocess.run(["yt-dlp", "--flat-playlist", "--print", "id", "--playlist-items", f"{first}:{first - 1 + per}",
+        r = subprocess.run(ytdlp_cmd() + ["--flat-playlist", "--print", "id", "--playlist-items", f"{first}:{first - 1 + per}",
                             f"https://www.youtube.com/{ch}/videos"], capture_output=True, text=True)
         ids = r.stdout.split()
         kept = 0

@@ -88,6 +88,10 @@ restart. End the `python` process and the background launcher restarts it within
 | `cookies_from_browser` | `null` | e.g. `"firefox"`: let yt-dlp use a browser's YouTube login if the bot check blocks you |
 | `parallel_requests` | `6` | concurrent Jev requests |
 
+If a `ytgate` command is on your PATH (a local wrapper with yt-dlp's arguments that shares one
+YouTube rate-limit budget between tools), sbjev sends its YouTube downloads through it instead of
+calling yt-dlp directly.
+
 ## Command line
 
 The server isn't required: `sbjev.py` also works directly.
