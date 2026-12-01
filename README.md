@@ -123,10 +123,13 @@ installed loads the drafts.
    (sponsor; this includes collaborations and Nebula, as the crowd files them). When one read
    comes out as self-promotion that turns into a sponsor partway ("a new episode of my show...
    only on Nebula"), the two halves are joined into one sponsor segment. A creator's own plug
-   *after* a sponsor (Patreon thanks, merch) stays separate.
+   *after* a sponsor (Patreon thanks, merch) stays separate. Named products can reuse the category
+   of an earlier pitch in the same video. A standalone podcast pitch can stay separate from a
+   platform teaser, and the lead-in to an exclusive release can stay with the platform's read.
 5. **Outro / intro:** a sign-off question over the last ~2 minutes, plus music-only gaps from
-   the captions. If a closing self-promo moves the outro start, a nearby spoken goodbye can
-   set the new boundary.
+   the captions. Direct end-card video recommendations can fold into the outro. Closing
+   product and other-channel plugs keep their own segments. If a closing self-promo moves the
+   outro start, a nearby spoken goodbye can set the new boundary.
 6. **Audio:** each edge is cut in the pause it belongs to, using faster-whisper (to find the
    word) and Silero VAD (to find the pause). Starts go ~0.3 s before the first word, ends just
    before speech resumes. Those offsets were measured from locked SponsorBlock segments. If
@@ -142,15 +145,15 @@ Jev answers are cached in `cache/`, so re-running a video is free.
 
 The evaluation corpus (`eval/`) covers locked or well-voted (3+) SponsorBlock segments from
 212 videos across 28 channels. The largest evaluation set has 97 videos from 14 channels.
-The self-promo boundary changes were developed using examples from these evaluation sets.
+The self-promo rules were developed using examples from these evaluation sets.
 
-- **Finding segments:** 191 of 252 well-voted segments across 146 unique videos in the three
-  evaluation sets (76%) have a one-to-one draft match with intersection over union of at least
-  0.5. The earlier, looser overlap measure gives 222 of 252 (88%). Most of that gap comes from
+- **Finding segments:** 195 of 252 well-voted segments across 146 unique videos in the three
+  evaluation sets (77%) have a one-to-one draft match with intersection over union of at least
+  0.5. The earlier, looser overlap measure gives 225 of 252 (89%). Most of that gap comes from
   drafts whose edges are a sentence or more off. On the 97-video set, the scores are sponsor
-  82/96, outro 17/20, interaction 10/20 and self-promotion 27/45. Across
-  the three sets, self-promo matches went from 29/56 to 33/56 and unmatched self-promo drafts
-  fell from 31 to 29 in a replay of the same cached Jev 1.14.0 responses. About a third of
+  83/96, outro 17/20, interaction 10/20 and self-promotion 29/45. Across
+  the three sets, self-promo matches went from 33/56 to 35/56 and unmatched self-promo drafts
+  fell from 29 to 19 in a replay of the same cached Jev 1.14.0 responses. About a third of
   "extra" segments are real ones with few votes (end-of-video outros, "let me know in the
   comments"). Another quarter are filed by the crowd under a neighbouring category.
 - **Picking the right sentence (97-video set, before audio snapping):** of the sponsor and

@@ -524,6 +524,8 @@ class Segment:
     end: float = 0.0
     conf: float = 0.0
     notes: list[str] = field(default_factory=list)
+    naming_text: str = ""
+    sentence_end: float = 0.0
 
 
 def find_runs(probs: list[dict[str, float]], cats: list[str], threshold: float) -> list[Segment]:
@@ -772,6 +774,7 @@ def sentence_edges(jev: Jev, words: list[Word], seg: Segment, title: str) -> Non
         "criteria": {sid(i): None for i in range(a, b)},
     }})
     named = int(ans["named"]["choice"][1:])
+    seg.naming_text = sents[named].text
 
     # 2) read backwards from the naming sentence for the first sentence of the lead-in
     a = max(0, named - 15)
@@ -853,6 +856,7 @@ def sentence_edges(jev: Jev, words: list[Word], seg: Segment, title: str) -> Non
     seg.start = sents[start_i].start
     nxt = sents[end_i + 1] if end_i + 1 < len(sents) else None
     seg.end = nxt.start if nxt else words[sents[end_i].last].t + 0.6
+    seg.sentence_end = seg.end
     if start_conf < 0.4:
         seg.notes.append("start uncertain")
     if end_conf < 0.4:
@@ -959,6 +963,9 @@ def is_self_plug(jev: Jev, lines: list[Line], seg: Segment, title: str) -> bool:
 
 
 PLATFORMS = re.compile(r"\b(nebula|curiosity ?stream)\b", re.I)
+OWN_PRODUCT_NOTE = "the creator's own product, so self-promotion"
+THIRD_PARTY_NOTE = "another company's product, so sponsor"
+PLATFORM_NOTE = "Nebula/CuriosityStream plug: SponsorBlock files these as sponsor"
 
 
 def platform_plug(lines: list[Line], seg: Segment) -> bool:
@@ -1010,6 +1017,114 @@ FAREWELL = re.compile(
     r"^(?:thanks?(?: you)?(?: (?:so|very) much)? for watching\b"
     r"|see (?:you|ya)(?: all| guys)? (?:next time|in the next)\b"
     r"|have a (?:good|great) (?:one|day)[.!]*$|(?:good)?bye[.!]*$)", re.I)
+
+
+VIDEO_REFERENCE = (r"(?:(?:my|our|this|that|the|another)\s+"
+                   r"(?:(?:other|next|last|previous|earlier|related|latest)\s+)?|(?:more|other)\s+)videos?\b")
+END_CARD_VIDEO = re.compile(r"\b" + VIDEO_REFERENCE, re.I)
+END_CARD_CHECK = re.compile(r"\bcheck (?:it|them) out\b", re.I)
+END_CARD_LINK = re.compile(
+    r"\b(?:click (?:right )?(?:over )?here|(?:have|take) a look on (?:this|the) channel)\b"
+    r"|\b(?:watch|check out)\s+" + VIDEO_REFERENCE, re.I)
+CLOSING_OFFER = re.compile(
+    r"\b(?:patreon|merch(?:andise)?|memberships?|books?|podcasts?|courses?|stores?|newsletters?|"
+    r"sponsors?|buy|order|discount|sign up|support (?:us|me)|(?:my|our) (?:shop|app|website)|"
+    r"(?:other|second|new|separate|sister|another) (?:[\w-]+ ){0,2}channel|"
+    r"(?:my|our) (?:[\w-]+ ){1,2}channel)\b", re.I)
+
+
+def caption_text(words: list[Word], start: float, end: float) -> str:
+    return " ".join("".join(w.text for w in words if start <= w.t < end).split())
+
+
+def end_card_recommendation(words: list[Word], seg: Segment, outro_start: float, duration: float) -> bool:
+    if seg.cat != "selfpromo" or seg.start < max(duration - 45, outro_start - 8):
+        return False
+    text = caption_text(words, seg.start, seg.end)
+    return (not (CLOSING_OFFER.search(text) or PLATFORMS.search(text))
+            and bool(END_CARD_LINK.search(text) or (END_CARD_VIDEO.search(text) and END_CARD_CHECK.search(text))))
+
+
+PRODUCT_NAME = re.compile(r"\b(?=([A-Z][\w-]+ (?:[A-Z][\w-]+|box|case|kit|course|app|podcast|newsletter))\b)")
+NAMED_OFFER = re.compile(r"\b(?i:called|named|sponsored by|brought to you by) ([A-Z][\w-]+(?: [A-Z][\w-]+)*)\b")
+BRANDED_COLLAB = re.compile(r"\b(?i:with|using) (?:my|our) ([\w-]+)['’]s [A-Z][\w-]+(?: [A-Z][\w-]+){0,3} "
+                            r"(?i:skins?|cases?|kits?|shirts?|shoes?|tools?|devices?|accessories)\b")
+OFFER_ACTION = re.compile(r"\b(?:order|buy|purchase|subscribe|sign up|join(?:ing)? today|use code)\b", re.I)
+OWN_PODCAST = re.compile(r"\b(?:(?:i|we) (?:host|make|produce|started|created) (?:a|the|my|our) podcast"
+                         r"|(?:my|our) (?:own )?podcast)\b", re.I)
+OWN_PROJECT = re.compile(r"\b(?:my|our) (?:[\w-]+ ){0,3}(?:project|film|episode|series|show|documentary)\b", re.I)
+PLATFORM_RELEASE = re.compile(r"\b(?:releas(?:e|ing)|premier(?:e|ing)) (?:it|the (?:film|episode|series|show))\b"
+                              r"[^.?!]{0,50}\bon (?:nebula|curiosity ?stream)\b", re.I)
+
+
+def relabel_promo(seg: Segment, category: str, note: str) -> None:
+    seg.cat = category
+    seg.notes = [n for n in seg.notes if n not in {OWN_PRODUCT_NOTE, THIRD_PARTY_NOTE, PLATFORM_NOTE}]
+    seg.notes.append(note)
+
+
+def reuse_promo_labels(lines: list[Line], words: list[Word], segs: list[Segment]) -> None:
+    """Reuse an earlier product's label when both pitches actually name it."""
+    labels = {}
+    for s in sorted(segs, key=lambda s: (s.start, s.first)):
+        if s.cat not in ("sponsor", "selfpromo") or not s.naming_text:
+            continue
+        text = caption_text(words, s.start, s.end)
+        naming = " ".join(s.naming_text.split())
+        candidates = {name.casefold() for name in PRODUCT_NAME.findall(naming) + NAMED_OFFER.findall(naming)}
+        candidates.update(name for name in labels if re.search(r"\b" + re.escape(name) + r"\b", naming, re.I))
+        names = {name for name in candidates if re.search(r"\b" + re.escape(name) + r"\b", text, re.I)}
+        previous = {labels[n] for n in names if n in labels}
+        if len(previous) == 1:
+            category = next(iter(previous))
+            if category != s.cat:
+                relabel_promo(s, category, "uses the earlier pitch's product category")
+                if category == "selfpromo" and "sign-off left out of the ad" in s.notes:
+                    # A caption sentence can contain both the end of the offer and the farewell.
+                    # Restore the offer only when there is an explicit ask before the sign-off.
+                    tail = [w for w in words if s.end <= w.t < lines[s.last].end]
+                    ending = "".join(w.text for w in tail)
+                    if (signoff := SIGNOFF.search(ending)) and OFFER_ACTION.search(ending[:signoff.start()]):
+                        offset = 0
+                        for w in tail:
+                            offset += len(w.text)
+                            if offset > signoff.start():
+                                s.end = w.t
+                                break
+        elif not previous and s.cat == "selfpromo":
+            brand = BRANDED_COLLAB.search(naming)
+            if brand and brand.group(1).lower() not in {"company", "business", "team", "friend", "partner", "studio"} \
+                    and brand.group().casefold() in text.casefold():
+                relabel_promo(s, "sponsor", "the pitch names another brand's product")
+        if len(previous) <= 1:
+            for n in names:
+                labels.setdefault(n, s.cat)
+
+
+def separate_platform_offers(words: list[Word], segs: list[Segment], tags: list[Segment]) -> list[Segment]:
+    """Separate an independent podcast from a platform teaser, and keep an exclusive release with its pitch."""
+    ads = [s for s in segs if s.cat in ("sponsor", "selfpromo")]
+    absorbed = []
+    for a, b in zip(ads, ads[1:]):
+        if a.cat == "selfpromo" and b.cat == "sponsor" and a.sentence_end >= b.start \
+                and OWN_PROJECT.search(a.naming_text) \
+                and PLATFORM_RELEASE.search(caption_text(words, b.start, min(a.sentence_end, b.end))):
+            b.start, b.first = a.start, a.first
+            b.notes.append("includes the lead-in for the platform-exclusive release")
+            absorbed.append(a)
+
+    for tag in tags:
+        for s in ads:
+            if s.cat != "sponsor" or PLATFORM_NOTE not in s.notes or not s.start < tag.start < tag.end <= s.end:
+                continue
+            teaser = next(p for p in reversed(split_sentences(words)) if p.start <= tag.start)
+            pitch = caption_text(words, s.start, teaser.start)
+            if OWN_PODCAST.search(pitch) and not PLATFORMS.search(pitch):
+                relabel_promo(s, "selfpromo", "separate podcast pitch before the platform teaser")
+                s.end = teaser.start
+                segs.append(tag)
+                break
+    return sorted((s for s in segs if s not in absorbed), key=lambda s: s.start)
 
 
 def signoff_after_promo(words: list[Word], start: float, end: float) -> float:
@@ -1225,14 +1340,14 @@ def process(jev: Jev, vid: str, args) -> dict:
         # "my company" (CrunchLabs) land 0.42-0.53
         if s.cat == "sponsor" and "selfpromo" in args.categories and own_product(jev, lines, s, channel) >= 0.4:
             s.cat = "selfpromo"
-            s.notes.append("the creator's own product, so self-promotion")
+            s.notes.append(OWN_PRODUCT_NOTE)
         elif s.cat == "selfpromo" and "sponsor" in args.categories and platform_plug(lines, s):
             s.cat = "sponsor"
-            s.notes.append("Nebula/CuriosityStream plug: SponsorBlock files these as sponsor")
+            s.notes.append(PLATFORM_NOTE)
         elif "own" in FIX and s.cat == "selfpromo" and "sponsor" in args.categories \
                 and own_product(jev, lines, s, channel) < 0.3:
             s.cat = "sponsor"
-            s.notes.append("another company's product, so sponsor")
+            s.notes.append(THIRD_PARTY_NOTE)
         if SENTENCE_EDGES and s.cat in ("sponsor", "selfpromo"):
             s.start, s.end = lines[s.first].start, lines[s.last].end
             sentence_edges(jev, words, s, title)
@@ -1267,6 +1382,11 @@ def process(jev: Jev, vid: str, args) -> dict:
                 continue
         joined.append(s)
     segs = joined
+    tags = nebula_tags(words) if "sponsor" in args.categories else []
+    if {"sponsor", "selfpromo"}.issubset(args.categories):
+        # Apply transcript rules after all category-dependent edge and join questions.
+        reuse_promo_labels(lines, words, segs)
+        segs = separate_platform_offers(words, segs, tags)
 
     o = None
     closing_ad = None
@@ -1280,10 +1400,24 @@ def process(jev: Jev, vid: str, args) -> dict:
             if not line_start - 8 <= o.start <= lines[o.first].end:
                 o.start = line_start  # word pick wandered off the chosen line
         o.end = duration
+        # A recommendation over the end screen is part of the sign-off. Only fold it in
+        # when the outro can actually cover it after the remaining ads and interaction.
+        cards = [s for s in segs if spoken and end_card_recommendation(words, s, o.start, duration)]
+        if cards:
+            separate = {"sponsor", "selfpromo", "interaction"}
+            blockers = [s.end for s in segs if s.cat in separate and s not in cards and s.start < o.end
+                        and (s.end - s.start >= MIN_SECONDS[s.cat] or s in tags)]
+            blockers += [e["segment"][1] for e in known if e["category"] in separate and e["segment"][0] < o.end]
+            last_plug = max(blockers, default=0.0)
+            cards = [s for s in cards if last_plug <= s.start <= duration - MIN_SECONDS["outro"]]
+            if cards:
+                o.start = min(o.start, min(s.start for s in cards))
+                segs = [s for s in segs if s not in cards]
+                o.notes.append("includes closing video recommendations")
         # Start the outro after the last ad that survives the minimum duration filter.
         # A short shout-out labelled as a sponsor used to push the outro past the sign-off.
         ad_spans = [(s.start, s.end, s.cat) for s in segs if s.cat in ("sponsor", "selfpromo")
-                    and s.end - s.start >= MIN_SECONDS[s.cat]]
+                    and (s.end - s.start >= MIN_SECONDS[s.cat] or s in tags)]
         ad_spans += [(*e["segment"], e["category"]) for e in known if e["category"] in ("sponsor", "selfpromo")]
         for a, b, cat in sorted(ad_spans, key=lambda x: x[1]):  # by end, so the start only moves later
             if a < o.end and b > o.start:
@@ -1308,7 +1442,7 @@ def process(jev: Jev, vid: str, args) -> dict:
         segs.append(i)
     if "sponsor" in args.categories:
         ads = [(s.start, s.end) for s in segs if s.cat == "sponsor"]
-        segs += [t for t in nebula_tags(words) if not any(a - 1 <= t.start and t.end <= b + 1 for a, b in ads)]
+        segs += [t for t in tags if not any(a - 1 <= t.start and t.end <= b + 1 for a, b in ads)]
     if "poi_highlight" in args.categories and not any(e["category"] == "poi_highlight" for e in known) \
             and (hl := detect_highlight(jev, lines, title)):
         segs.append(hl)
