@@ -116,20 +116,23 @@ installed loads the drafts.
 3. **Classify:** only flagged chunks get a per-line category question. Lines inside segments
    SponsorBlock already has are skipped.
 4. **Edges:** for sponsor and self-promo reads, Jev finds the sentence that names the product,
-   traces back to where the lead-in starts, and picks the sentence that ends the read. Self-promo
-   edges fall back to the classified lines when the sentence picks drift too far from the run.
-   Nearby self-promo runs can support a longer lead-in or pitch. A small extra question tells
+   traces back to where the lead-in starts, and picks the sentence that ends the read. A standalone
+   opening sponsor disclosure ends where the video content begins, even when it is only a few
+   seconds long. Distant self-promo edges fall back to the classified lines unless the extra text
+   continues the pitch or a nearby ad run corroborates the start. A small extra question tells
    apart the creator's own products (self-promotion) from other companies'
    (sponsor; this includes collaborations and Nebula, as the crowd files them). When one read
    comes out as self-promotion that turns into a sponsor partway ("a new episode of my show...
    only on Nebula"), the two halves are joined into one sponsor segment. A creator's own plug
-   *after* a sponsor (Patreon thanks, merch) stays separate. Named products can reuse the category
-   of an earlier pitch in the same video. A standalone podcast pitch can stay separate from a
-   platform teaser, and the lead-in to an exclusive release can stay with the platform's read.
+   *after* a sponsor (a Patreon offer, merch) stays separate. Membership perks and invitations
+   count as self-promotion. Bare thank-you credits are skipped by the self-promo filter.
+   Named products can reuse the category of an earlier pitch in the same video. A standalone
+   podcast pitch can stay separate from a platform teaser, and the lead-in to an exclusive
+   release can stay with the platform's read.
 5. **Outro / intro:** a sign-off question over the last ~2 minutes, plus music-only gaps from
    the captions. Direct end-card video recommendations can fold into the outro. Closing
-   product and other-channel plugs keep their own segments. If a closing self-promo moves the
-   outro start, a nearby spoken goodbye can set the new boundary.
+   plugs can end at a spoken goodbye. When a membership pitch offers a name in the credits,
+   a late captioned music cue can mark the handoff from those credits to the end screen.
 6. **Audio:** each edge is cut in the pause it belongs to, using faster-whisper (to find the
    word) and Silero VAD (to find the pause). Starts go ~0.3 s before the first word, ends just
    before speech resumes. Those offsets were measured from locked SponsorBlock segments. If
@@ -143,21 +146,17 @@ Jev answers are cached in `cache/`, so re-running a video is free.
 
 ## Accuracy
 
-The evaluation corpus (`eval/`) covers locked or well-voted (3+) SponsorBlock segments from
-212 videos across 28 channels. The largest evaluation set has 97 videos from 14 channels.
-The self-promo rules were developed using examples from these evaluation sets.
+The evaluation corpus (`eval/`) records SponsorBlock segments, including some with few votes.
+The three dev scans cover 146 unique videos, with one video in two scans. The 55-video scan
+added 11 channels and was also used to develop these rules. Both scores are development results.
 
-- **Finding segments:** 195 of 252 well-voted segments across 146 unique videos in the three
-  evaluation sets (77%) have a one-to-one draft match with intersection over union of at least
-  0.5. The earlier, looser overlap measure gives 225 of 252 (89%). Most of that gap comes from
-  drafts whose edges are a sentence or more off. On the 97-video set, the scores are sponsor
-  83/96, outro 17/20, interaction 10/20 and self-promotion 29/45. Across
-  the three sets, self-promo matches went from 33/56 to 35/56 and unmatched self-promo drafts
-  fell from 29 to 19 in a replay of the same cached Jev 1.14.0 responses. About a third of
-  "extra" segments are real ones with few votes (end-of-video outros, "let me know in the
-  comments"). Another quarter are filed by the crowd under a neighbouring category.
+- **Finding segments:** in cache-only Jev 1.14.0 replays before audio snapping, the three dev
+  scans went from 196/253 to 197/253 matches and from 179 to 177 unmatched drafts. The 55-video
+  scan went from 59/108 to 77/108 matches and from 112 to 100 unmatched drafts. Matches are
+  one-to-one and require the same category and intersection over union of at least 0.5. On the 97-video
+  dev scan, the scores are sponsor 84/96, outro 17/20, interaction 10/20 and self-promotion 29/45.
 - **Picking the right sentence (97-video set, before audio snapping):** of the sponsor and
-  self-promotion reads matched as above, 72% of starts and 72% of ends are within 1 s of the
+  self-promotion reads matched as above, 73% of starts and 72% of ends are within 1 s of the
   crowd, 82% / 84% within 3 s.
 - **Edges, when the right sentence is picked:** the audio step puts cuts a median **~0.1 s** from
   well-voted segments (0.13 s on starts, 0.11 s on ends, 170 crowd edges, held-out half). That is
@@ -169,7 +168,7 @@ The self-promo rules were developed using examples from these evaluation sets.
   Handled by fixed rules: "after the break" cliffhangers count as the start; "and now back to
   the video" counts as the end; "thanks for watching" sign-offs and "next time on..." teasers
   are left out of the ad; Tom Scott-style "...or right now on Nebula" gets its own short sponsor
-  segment, the way the crowd files it. Borderline self-promotion (a Patreon thank-you, the
+  segment, the way the crowd files it. Borderline self-promotion (a membership offer, the
   creator's book, a friend's channel) gets a second, targeted question instead of being dropped.
 - **Highlight** is conservative: it only answers when clearly sure. That was 2 of 8 MrBeast
   videos, both within 5 s, and no wrong answers.

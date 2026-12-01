@@ -526,6 +526,12 @@ class Segment:
     notes: list[str] = field(default_factory=list)
     naming_text: str = ""
     sentence_end: float = 0.0
+    short_disclosure: bool = False
+    patron_pitch_start: float | None = None
+
+    @property
+    def min_seconds(self) -> float:
+        return 1.0 if self.short_disclosure else MIN_SECONDS[self.cat]
 
 
 def find_runs(probs: list[dict[str, float]], cats: list[str], threshold: float) -> list[Segment]:
@@ -863,9 +869,16 @@ def sentence_edges(jev: Jev, words: list[Word], seg: Segment, title: str) -> Non
         seg.notes.append("end uncertain")
 
 
-def bound_selfpromo_edges(lines: list[Line], segs: list[Segment]) -> None:
-    """Keep sentence picks near the detection that triggered them. Other accepted
-    runs within the picked interval can corroborate an extended pitch."""
+PITCH_CONTINUATION = re.compile(
+    r"\b(?:(?:my|our) (?:own |new |second |other |gaming |law )?(?:firm|business|company|merch|store|podcast|"
+    r"newsletter|course|membership|patreon|shop|product|book|app|channel)|give us a call|go ahead and watch|"
+    r"(?:use|enter) (?:my |our |the )?(?:promo )?code|you can (?:buy|order|sign up|join)|"
+    r"get (?:yours|a discount)|link in (?:the |my |our )?description)\b", re.I)
+
+
+def bound_selfpromo_edges(lines: list[Line], words: list[Word], segs: list[Segment]) -> None:
+    """Fall back on line bounds when a distant sentence pick lacks evidence of a pitch."""
+    ads = [(s, s.start, s.end) for s in segs if s.cat in ("sponsor", "selfpromo")]
     runs = [(s, lines[s.first].start, lines[s.last].end) for s in segs if s.cat == "selfpromo"]
     for seg, run_start, run_end in runs:
         if seg.end <= run_start or seg.start >= run_end:
@@ -880,11 +893,19 @@ def bound_selfpromo_edges(lines: list[Line], segs: list[Segment]) -> None:
         max_extension = (last - first) / 2
         max_extension = max(6.0, max_extension) if len(nearby) == 1 else 6.0 + max_extension
         if first - seg.start > max_extension:
-            seg.start = run_start
-            seg.notes.append("distant self-promo start; using line start")
+            # A nearby run with the same sentence picks can be an earlier part
+            # of the same pitch even if the line classifier called it sponsor.
+            shared_pitch = any(s is not seg and s.first < seg.first <= s.last + 3
+                               and abs(a - seg.start) <= 1.0 and abs(b - seg.end) <= 6.0 for s, a, b in ads)
+            if not shared_pitch and not PITCH_CONTINUATION.search(caption_text(words, seg.start, first)):
+                seg.start = run_start
+                seg.notes.append("distant self-promo start; using line start")
         if seg.end - last > max_extension:
-            seg.end = run_end
-            seg.notes.append("distant self-promo end; using line end")
+            next_sponsor = any(s.cat == "sponsor" and s.first > seg.last and a < seg.end and b > last
+                               for s, a, b in ads)
+            if next_sponsor or not PITCH_CONTINUATION.search(caption_text(words, last, seg.end)):
+                seg.end = run_end
+                seg.notes.append("distant self-promo end; using line end")
 
 
 # experimental fixes, tested on Jev 1.14 (eval/e2e_eval.py): "own" (sponsor<->selfpromo both ways)
@@ -942,7 +963,10 @@ def nebula_tags(words: list[Word]) -> list[Segment]:
 
 def patron_thanks_only(lines: list[Line], seg: Segment) -> bool:
     text = " ".join(lines[i].text for i in range(seg.first, seg.last + 1))
-    return bool(PATRON_THANKS.search(text)) and not PLUG_ASK.search(text)
+    thanks = PATRON_THANKS.search(text)
+    return bool(thanks) and not (
+        PLUG_ASK.search(text, 0, thanks.start()) or PLUG_ASK.search(text, thanks.end())
+        or PATRON_INVITATION.search(text) or PATRON_PERK.search(text))
 
 
 SELFPROMO_RECHECK = float(os.environ.get("SBJEV_SELFPROMO_RECHECK", "0.6"))
@@ -982,6 +1006,8 @@ def should_join(jev: Jev, lines: list[Line], a: Segment, b: Segment, channel: st
       - the selfpromo comes FIRST, leading into the ad ("I made a new episode..."), and isn't
         clearly the creator's own product.
     A selfpromo AFTER the sponsor (Patreon thanks, merch sign-off) stays its own segment."""
+    if b.patron_pitch_start is not None:
+        return False
     pair = Segment(a.cat, min(a.first, b.first), max(a.last, b.last))
     if platform_plug(lines, pair):
         return True
@@ -1001,10 +1027,42 @@ AD_OPENER = re.compile(
     r"jump\s+in|get\s+into\s+(?:it|this|the\s+video)|go\s+any\s+further)|first\s+things\s+first|but\s+first)\b", re.I)
 
 # thanking patrons/supporters with no ask attached is credits (outro), not self-promotion
-PATRON_THANKS = re.compile(r"\b(thank|thanks|shout\s*-?\s*out|shoutout)\b[^.!?]{0,60}"
-                           r"\b(patrons?|supporters|members|patreon)\b", re.I)
+PATRON_THANKS = re.compile(
+    r"\b(?:as (?:you )?usual,? )?(?:(?:a )?big )?(?:thank|thanks|shout\s*-?\s*out|shoutout)\b"
+    r"[^.!?]{0,60}?\b(?:patrons?|supporters|members|patreon)\b", re.I)
 PLUG_ASK = re.compile(r"\b(join|become|consider|sign\s+up|check\s+(it|them)?\s*out|link|support\s+(us|me|the\s+"
                       r"channel)|patreon\.com|subscribe\s+to)\b", re.I)
+PATRON_PERK = re.compile(
+    r"\b(?:early access|watch (?:them |my videos )?early|bonus (?:videos?|episodes?|content)|"
+    r"exclusive (?:videos?|episodes?|content|access)|(?:get|have) (?:\w+ )?access to|"
+    r"(?:see|watch) [^.!?]{0,80}\b(?:videos?|episodes?)\b[^.!?]{0,50}\bbefore|"
+    r"(?:access to|join) (?:our |my |the )?discord)\b", re.I)
+PATRON_INVITATION = re.compile(
+    r"\b(?:(?:you can|if you (?:want to|would like to)|please|consider) (?:also )?"
+    r"(?:join|become|sign up|support (?:us|me|the channel))|patreon\.com)\b", re.I)
+
+
+def separate_patron_pitches(lines: list[Line], segs: list[Segment]) -> None:
+    """Keep an explicit membership offer separate from an adjacent paid read."""
+    for pitch in (s for s in segs if s.cat == "selfpromo"):
+        words = [w for line in lines[pitch.first:pitch.last + 1] for w in line.words]
+        body = "".join(w.text for w in words)
+        thanks = PATRON_THANKS.search(body)
+        if not thanks or not (PATRON_PERK.search(body, thanks.end()) or PATRON_INVITATION.search(body, thanks.end())):
+            continue
+        offset = 0
+        for w in words:
+            offset += len(w.text)
+            if offset > thanks.start():
+                pitch.patron_pitch_start = w.t
+                break
+        sponsor = max((s for s in segs if s.cat == "sponsor" and 0 <= pitch.first - s.last <= 2
+                       and s.first < pitch.first), key=lambda s: s.first, default=None)
+        start = pitch.patron_pitch_start
+        if (sponsor and start is not None and sponsor.start < start
+                and pitch.start < sponsor.end and pitch.end - start >= pitch.min_seconds):
+            pitch.start = max(pitch.start, start)
+            sponsor.end = min(sponsor.end, pitch.start)
 
 
 SIGNOFF = re.compile(
@@ -1017,6 +1075,7 @@ FAREWELL = re.compile(
     r"^(?:thanks?(?: you)?(?: (?:so|very) much)? for watching\b"
     r"|see (?:you|ya)(?: all| guys)? (?:next time|in the next)\b"
     r"|have a (?:good|great) (?:one|day)[.!]*$|(?:good)?bye[.!]*$)", re.I)
+PATRON_CREDITS = re.compile(r"\b(?:your name|credited)\b[^.!?]{0,40}\b(?:at the end|(?:in|on) the credits)\b", re.I)
 
 
 VIDEO_REFERENCE = (r"(?:(?:my|our|this|that|the|another)\s+"
@@ -1035,6 +1094,51 @@ CLOSING_OFFER = re.compile(
 
 def caption_text(words: list[Word], start: float, end: float) -> str:
     return " ".join("".join(w.text for w in words if start <= w.t < end).split())
+
+
+DISCLOSURE_BRAND = r"[\w&'-]+(?:[.][\w-]+)*(?: [\w&'-]+(?:[.][\w-]+)*){0,4}"
+OPENING_DISCLOSURE = re.compile(
+    r"(?:this video (?:is|was|has been) (?:sponsored|brought to you) by (?P<brand>" + DISCLOSURE_BRAND + r")"
+    r"|(?:a |big |a big )?(?:thanks|thank you) to (?P<thanked>" + DISCLOSURE_BRAND + r") for sponsoring this video)"
+    r"[.!]?", re.I)
+OPENING_PITCH = re.compile(
+    r"^(?:and|because|which|who|they|their|it(?:'s| is)|if you|for those|with)\b"
+    r"|^(?:i|we)(?:'ve| have)? (?:been )?us(?:e|ed|ing) (?:it|them|their)\b"
+    r"|\b(?:sponsor(?:ed|ing|ship)?|discount|promo code|free trial|link (?:in|below)|"
+    r"check (?:it|them) out|sign up|use (?:my|our|the) code)\b", re.I)
+
+
+def opening_disclosure(words: list[Word], segs: list[Segment]) -> None:
+    """Keep an opening sponsor credit to its own sentence when the video starts after it."""
+    if not words or words[0].t > 3.0:
+        return
+    opening_ads = [s for s in segs if s.cat in ("sponsor", "selfpromo") and s.start < 5.0]
+    if len(opening_ads) > 1 or any(s.cat != "sponsor" or s.end > 30.0 for s in opening_ads):
+        return
+    for i, word in enumerate(words[:16]):
+        if i + 1 == len(words):
+            break
+        end = words[i + 1].t
+        if end > 18.0:
+            break
+        if not word.text.rstrip().endswith((".", "!")) and end - word.t < 0.8:
+            continue
+        match = OPENING_DISCLOSURE.fullmatch(" ".join(w.text.strip() for w in words[:i + 1]))
+        if not match:
+            continue
+        brand = match["brand"] or match["thanked"]
+        following = caption_text(words, end, end + 15.0)
+        if not following or OPENING_PITCH.search(following) or re.search(r"\b" + re.escape(brand) + r"\b", following, re.I):
+            return
+        if opening_ads:
+            seg = opening_ads[0]
+        else:
+            seg = Segment("sponsor", 0, 0, conf=0.9)
+            segs.append(seg)
+        seg.start, seg.end = words[0].t, end
+        seg.short_disclosure = True
+        seg.notes.append("standalone opening sponsor disclosure")
+        return
 
 
 def end_card_recommendation(words: list[Word], seg: Segment, outro_start: float, duration: float) -> bool:
@@ -1067,7 +1171,7 @@ def reuse_promo_labels(lines: list[Line], words: list[Word], segs: list[Segment]
     """Reuse an earlier product's label when both pitches actually name it."""
     labels = {}
     for s in sorted(segs, key=lambda s: (s.start, s.first)):
-        if s.cat not in ("sponsor", "selfpromo") or not s.naming_text:
+        if s.cat not in ("sponsor", "selfpromo") or not s.naming_text or s.patron_pitch_start is not None:
             continue
         text = caption_text(words, s.start, s.end)
         naming = " ".join(s.naming_text.split())
@@ -1132,6 +1236,36 @@ def signoff_after_promo(words: list[Word], start: float, end: float) -> float:
     latest = min(start + 12.0, end - MIN_SECONDS["outro"])
     return next((s.start for s in split_sentences(words)
                  if start <= s.start <= latest and FAREWELL.match(s.text.lstrip("> "))), start)
+
+
+def closing_promo_handoff(words: list[Word], music: list[float], promo: Segment, duration: float) -> tuple[float, float] | None:
+    """Find a goodbye inside the last plug, or the music after its on-screen credits."""
+    earliest = max(promo.start + promo.min_seconds, duration - 45.0)
+    latest = duration - MIN_SECONDS["outro"]
+    sentences = split_sentences([w for w in words if w.t >= earliest - 15.0])
+    for sentence in sentences:
+        if (earliest <= sentence.start <= latest and sentence.start < promo.end
+                and FAREWELL.match(sentence.text.lstrip("> "))
+                and not CLOSING_OFFER.search(caption_text(words, sentence.start, duration))):
+            return sentence.start, duration
+
+    if promo.patron_pitch_start is None or not PATRON_CREDITS.search(
+            caption_text(words, promo.patron_pitch_start, duration)):
+        return None
+    for cue in reversed(music):
+        if not max(earliest, duration - 30.0, promo.patron_pitch_start) <= cue <= latest:
+            continue
+        # Credits can continue after the spoken pitch. A later music cue in a
+        # caption gap can mark the end screen even when the pitch ran past it.
+        preceding = max((w.t for w in words if w.t < cue), default=0.0)
+        if cue - preceding < 4.0:
+            continue
+        following = next((s for s in sentences if s.start >= cue and len(s.text.split()) >= 3), None)
+        if following and following.start - cue < MIN_SECONDS["outro"]:
+            continue
+        end = following.start if following and not FAREWELL.match(following.text.lstrip("> ")) else duration
+        return cue, end
+    return None
 
 
 RETURN_PHRASE = re.compile(
@@ -1362,10 +1496,11 @@ def process(jev: Jev, vid: str, args) -> dict:
 
     parallel(finish, segs)
     if SENTENCE_EDGES:
-        bound_selfpromo_edges(lines, segs)
+        bound_selfpromo_edges(lines, words, segs)
     for s in segs:
         if s.cat in ("sponsor", "selfpromo"):
             include_return_line(words, s)
+    separate_patron_pitches(lines, segs)
     # sentence edges can stretch a selfpromo run into the sponsor run after it (or vice versa);
     # join them by time (see should_join); done after edges so each half keeps its own traced-back start
     joined: list[Segment] = []
@@ -1387,6 +1522,8 @@ def process(jev: Jev, vid: str, args) -> dict:
         # Apply transcript rules after all category-dependent edge and join questions.
         reuse_promo_labels(lines, words, segs)
         segs = separate_platform_offers(words, segs, tags)
+    if "sponsor" in args.categories:
+        opening_disclosure(words, segs)
 
     o = None
     closing_ad = None
@@ -1400,13 +1537,24 @@ def process(jev: Jev, vid: str, args) -> dict:
             if not line_start - 8 <= o.start <= lines[o.first].end:
                 o.start = line_start  # word pick wandered off the chosen line
         o.end = duration
+        ads = [s for s in segs if s.cat in ("sponsor", "selfpromo") and s.end - s.start >= s.min_seconds]
+        last_ad = max(ads, key=lambda s: s.last, default=None)
+        if (last_ad and last_ad.cat == "selfpromo" and duration - last_ad.end <= 45.0
+                and not end_card_recommendation(words, last_ad, o.start, duration)
+                and (handoff := closing_promo_handoff(words, music, last_ad, duration))):
+            start, end = handoff
+            if not any(s is not last_ad and s.start < end and s.end > start for s in ads + tags):
+                last_ad.end = o.start = start
+                o.end = end
+                last_ad.notes.append("ends at the closing sign-off or end screen")
+                o.notes.append("starts at the sign-off or end screen after self-promotion")
         # A recommendation over the end screen is part of the sign-off. Only fold it in
         # when the outro can actually cover it after the remaining ads and interaction.
         cards = [s for s in segs if spoken and end_card_recommendation(words, s, o.start, duration)]
         if cards:
             separate = {"sponsor", "selfpromo", "interaction"}
             blockers = [s.end for s in segs if s.cat in separate and s not in cards and s.start < o.end
-                        and (s.end - s.start >= MIN_SECONDS[s.cat] or s in tags)]
+                        and (s.end - s.start >= s.min_seconds or s in tags)]
             blockers += [e["segment"][1] for e in known if e["category"] in separate and e["segment"][0] < o.end]
             last_plug = max(blockers, default=0.0)
             cards = [s for s in cards if last_plug <= s.start <= duration - MIN_SECONDS["outro"]]
@@ -1417,14 +1565,14 @@ def process(jev: Jev, vid: str, args) -> dict:
         # Start the outro after the last ad that survives the minimum duration filter.
         # A short shout-out labelled as a sponsor used to push the outro past the sign-off.
         ad_spans = [(s.start, s.end, s.cat) for s in segs if s.cat in ("sponsor", "selfpromo")
-                    and (s.end - s.start >= MIN_SECONDS[s.cat] or s in tags)]
+                    and (s.end - s.start >= s.min_seconds or s in tags)]
         ad_spans += [(*e["segment"], e["category"]) for e in known if e["category"] in ("sponsor", "selfpromo")]
         for a, b, cat in sorted(ad_spans, key=lambda x: x[1]):  # by end, so the start only moves later
             if a < o.end and b > o.start:
                 o.start, closing_ad = b, cat
         if closing_ad:
             o.notes.append("starts after " + ("the self-promotion" if closing_ad == "selfpromo" else "the sponsor read"))
-        if duration - o.start < MIN_SECONDS["outro"]:
+        if o.end - o.start < MIN_SECONDS["outro"]:
             o = None
     if "outro" in args.categories and o:
         # like/comment requests at the end are their own SponsorBlock segments; the outro starts after the
@@ -1447,7 +1595,7 @@ def process(jev: Jev, vid: str, args) -> dict:
             and (hl := detect_highlight(jev, lines, title)):
         segs.append(hl)
     segs.sort(key=lambda s: s.start)
-    segs = [s for s in segs if s.end - s.start >= MIN_SECONDS[s.cat] or "Nebula\" plug" in " ".join(s.notes)]
+    segs = [s for s in segs if s.end - s.start >= s.min_seconds or "Nebula\" plug" in " ".join(s.notes)]
 
     if segs and not args.no_audio:
         print(f"    snapping {len(segs)} segment(s) to the audio", file=sys.stderr)
