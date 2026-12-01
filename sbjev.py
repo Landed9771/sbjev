@@ -1245,7 +1245,7 @@ def process(jev: Jev, vid: str, args) -> dict:
         # was pushing the outro start past real sign-off sentences
         sponsor_spans = [(s.start, s.end) for s in segs if s.cat in ("sponsor", "selfpromo")
                          and s.end - s.start >= MIN_SECONDS[s.cat]] + \
-                        [tuple(e["segment"]) for e in existing_segments(vid, ["sponsor", "selfpromo"])]
+                        [tuple(e["segment"]) for e in known if e["category"] in ("sponsor", "selfpromo")]
         for a, b in sponsor_spans:
             if a < o.end and b > o.start:
                 o.start = max(o.start, b)

@@ -13,7 +13,7 @@ in the pause between sentences, where careful SponsorBlock submitters put them.
 |---|---|
 | **Cost** | about **$0.0007 per 10 minutes** of video at Jev's $0.042 per million tokens (less if SponsorBlock already covers part of it) |
 | **Speed** | about 3–4 s per video for the Jev part, plus a few seconds for audio |
-| **Finds** | 83–88% of the well-voted SponsorBlock segments on held-out test videos |
+| **Finds** | 74% of the well-voted SponsorBlock segments on held-out test videos with a close match (87% if any substantial overlap counts) |
 | **Edges** | ~0.1 s from well-voted segments when the right sentence is picked; about 1 in 3 needs a one-sentence nudge (see [Accuracy](#accuracy)) |
 
 ## Requirements
@@ -141,12 +141,17 @@ Measured against locked or well-voted (3+) SponsorBlock segments: 212 videos fro
 (`eval/`). Held-out videos were not used for tuning; the largest test set is 97 videos from 14
 channels that nothing was tuned on.
 
-- **Finding segments:** 214 of 253 well-voted segments across the three held-out sets (85%;
-  83% on the 97-video set). About a third of "extra" segments are real ones with few votes
+- **Finding segments:** 188 of 253 well-voted segments across the three held-out sets (74%)
+  have a draft that matches them closely: each draft can match only one crowd segment, and the
+  two must overlap by at least half of their combined span (IoU ≥ 0.5). Counting any draft that
+  covers most of a crowd segment, as earlier versions of this README did, gives 221 of 253 (87%);
+  the gap is mostly drafts whose edges are a sentence or more off, not missed reads. By category
+  on the 97-video set: sponsor 82/96, outro 17/20, interaction 10/20, self-promotion 24/45. About a third of "extra" segments are real ones with few votes
   (end-of-video outros, "let me know in the comments"), another quarter are filed by the crowd
   under a neighbouring category.
-- **Picking the right sentence (97-video set, before audio snapping):** 68% of starts and 62% of
-  ends within 1 s of the crowd, 76% / 74% within 3 s.
+- **Picking the right sentence (97-video set, before audio snapping):** of the sponsor and
+  self-promotion reads matched as above, 73% of starts and 72% of ends are within 1 s of the
+  crowd, 81% / 85% within 3 s.
 - **Edges, when the right sentence is picked:** the audio step puts cuts a median **~0.1 s** from
   well-voted segments (0.13 s on starts, 0.11 s on ends, 170 crowd edges, held-out half). That is
   about as tight as the crowd agrees with itself: equally reasonable cut rules differ by 0.1–0.2 s.
