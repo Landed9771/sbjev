@@ -1055,6 +1055,11 @@ def existing_segments(video_id: str, cats: list[str]) -> list[dict]:
     return r.json() if r.status_code == 200 else []
 
 
+def covered_by(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Fraction of interval a that b covers."""
+    return max(0.0, min(a[1], b[1]) - max(a[0], b[0])) / max(1e-6, a[1] - a[0])
+
+
 def overlaps(a: tuple[float, float], b: tuple[float, float]) -> float:
     inter = max(0.0, min(a[1], b[1]) - max(a[0], b[0]))
     return inter / max(1e-6, min(a[1] - a[0], b[1] - b[0]))
@@ -1282,9 +1287,14 @@ def process(jev: Jev, vid: str, args) -> dict:
             snapped = audio_worker(args).snap(vid, CACHE, duration, args.cookies_from_browser, edges, words,
                                               scene_cuts=not getattr(args, "no_scene_cuts", False))
             for n, s in enumerate(segs):
+                was = (s.start, s.end)
                 (s.start, n1), (s.end, n2) = snapped[2 * n], snapped[2 * n + 1]
                 if s.cat == "poi_highlight":  # a timestamp: both "edges" are the same onset
                     s.end, n2 = s.start, None
+                elif s.end - s.start < 0.5:  # snapping collapsed or inverted it: keep caption times
+                    s.start, s.end = was
+                    s.notes.append("audio snap gave a bad interval; caption times")
+                    continue
                 s.notes += [x for x in (n1, n2) if x]
                 if not any(x and x.startswith("audio:") for x in (n1, n2)):
                     s.notes.append("edges snapped to audio")
@@ -1318,12 +1328,19 @@ def process(jev: Jev, vid: str, args) -> dict:
         if s.cat == "poi_highlight":  # a video has one highlight; any existing one wins
             hit = next((e for e in existing if e["category"] == "poi_highlight"), None)
         else:
+            # a duplicate only if the known segment covers most of this draft; a long draft that
+            # contains a short known one (someone submitted part of the read) is still new
             hit = next((e for e in existing if e["category"] == s.cat
-                        and overlaps((s.start, s.end), tuple(e["segment"])) > 0.5), None)
+                        and covered_by((s.start, s.end), tuple(e["segment"])) > 0.5), None)
         if hit:
             s.notes.append(f"already on SponsorBlock ({fmt(hit['segment'][0])}-{fmt(hit['segment'][1])}, "
                            f"{hit['votes']} votes)")
         else:
+            part = next((e for e in existing if e["category"] == s.cat
+                         and covered_by((s.start, s.end), tuple(e["segment"])) > 0), None)
+            if part:
+                s.notes.append(f"partly on SponsorBlock already ({fmt(part['segment'][0])}-"
+                               f"{fmt(part['segment'][1])}); submitting this may duplicate it")
             fresh.append(s)
 
     for s in segs:
@@ -1387,6 +1404,12 @@ def serve(jev: Jev, args, port: int) -> None:
                                         "busy": state["busy"],
                                         "busy_for": round(time.time() - state["since"]) if state["busy"] else 0,
                                         "categories": list(CATEGORIES), "defaults": args.categories})
+            if u.path == "/run" and self.headers.get("X-Sbjev") != "1":
+                # any web page can make the browser GET a localhost URL, but it can't add a custom
+                # header without a CORS preflight, which this server never approves. So only the
+                # userscript (GM_xmlhttpRequest, not bound by CORS) can start a paid job
+                return self._send(403, {"error": "missing X-Sbjev header (update the userscript)",
+                                        "kind": "old_userscript"})
             vid = q.get("v", [""])[0]
             if u.path != "/run" or not re.fullmatch(r"[\w-]{11}", vid):
                 return self._send(400, {"error": "use /run?v=<11-char video id>", "kind": "bad_request"})

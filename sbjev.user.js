@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         sbjev - Jev SponsorBlock drafts
 // @namespace    https://github.com/Landed9771/sbjev
-// @version      1.8
+// @version      1.9
 // @description  Masthead button: ask the local sbjev server to draft SponsorBlock segments for this video, then load them into SponsorBlock as unsubmitted segments.
 // @match        https://www.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -246,6 +246,8 @@
     unavailable: "YouTube says this video is unavailable here (private, members-only or age-restricted).",
     credit: "Out of usable Jev credit. Jev needs paid credit: vercel.com → AI Gateway → Credits.",
     jev_busy: "Jev's servers were overloaded and kept refusing. Retry in a minute.",
+    old_userscript: "The sbjev server is newer than this userscript. Update the userscript " +
+                    "(Tampermonkey → Utilities → Check for userscript updates) and retry.",
     server: "Something broke inside the sbjev server. Details are in server.log in the sbjev folder.",
   };
 
@@ -263,7 +265,7 @@
     return new Promise((resolve, reject) => {
       if (typeof GM_xmlhttpRequest !== "function") return reject(new Error("nogm"));
       GM_xmlhttpRequest({
-        method: "GET", url: SERVER + path, timeout,
+        method: "GET", url: SERVER + path, timeout, headers: { "X-Sbjev": "1" },
         onload(r) {
           let data = null;
           try { data = JSON.parse(r.responseText || "null"); } catch { /* not JSON */ }

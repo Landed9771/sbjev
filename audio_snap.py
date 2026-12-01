@@ -100,6 +100,8 @@ class AudioSnapper:
             r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode == 0 and self._found(self.dir):
                 return
+            if r.returncode == 75:  # a local rate-limit gateway refused to start it; asking again won't help
+                raise RuntimeError("audio download paused by the local rate-limit gateway")
             for p in self.dir.glob(f"{self.video_id}.*.part"):
                 p.unlink(missing_ok=True)
         raise RuntimeError(f"audio download failed: {r.stderr.strip()[-300:]}")
