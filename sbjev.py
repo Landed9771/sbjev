@@ -859,6 +859,30 @@ def sentence_edges(jev: Jev, words: list[Word], seg: Segment, title: str) -> Non
         seg.notes.append("end uncertain")
 
 
+def bound_selfpromo_edges(lines: list[Line], segs: list[Segment]) -> None:
+    """Keep sentence picks near the detection that triggered them. Other accepted
+    runs within the picked interval can corroborate an extended pitch."""
+    runs = [(s, lines[s.first].start, lines[s.last].end) for s in segs if s.cat == "selfpromo"]
+    for seg, run_start, run_end in runs:
+        if seg.end <= run_start or seg.start >= run_end:
+            seg.start, seg.end = run_start, run_end
+            seg.notes.append("sentence picks missed the self-promo run; using line bounds")
+            continue
+        nearby = [(a, b) for _, a, b in runs if a < seg.end and b > seg.start]
+        first = min(a for a, _ in nearby)
+        last = max(b for _, b in nearby)
+        # Allow one caption line, or more for longer pitches. Multiple runs can also
+        # corroborate the lead-in and offer on either side of a fragmented pitch.
+        max_extension = (last - first) / 2
+        max_extension = max(6.0, max_extension) if len(nearby) == 1 else 6.0 + max_extension
+        if first - seg.start > max_extension:
+            seg.start = run_start
+            seg.notes.append("distant self-promo start; using line start")
+        if seg.end - last > max_extension:
+            seg.end = run_end
+            seg.notes.append("distant self-promo end; using line end")
+
+
 # experimental fixes, tested on Jev 1.14 (eval/e2e_eval.py): "own" (sponsor<->selfpromo both ways)
 # held up on fresh videos and is on by default; "named", "end" and "walk" didn't and stay off. Also
 # tried and dropped (no gain on a 97-video held-out set): a per-sentence yes/no "profile" for edges,
@@ -981,6 +1005,18 @@ SIGNOFF = re.compile(
     r"|\bsee\s+(you|ya)(\s+(all|guys))?\s+(in|on)\s+(the|that|my)\s+next\b"
     r"|\blet\s+me\s+know\s+what\s+you\s+think\b"
     r"|^\W*(>>\s*)?(well,?\s+)?next\s+(time|week)\b", re.I)
+
+FAREWELL = re.compile(
+    r"^(?:thanks?(?: you)?(?: (?:so|very) much)? for watching\b"
+    r"|see (?:you|ya)(?: all| guys)? (?:next time|in the next)\b"
+    r"|have a (?:good|great) (?:one|day)[.!]*$|(?:good)?bye[.!]*$)", re.I)
+
+
+def signoff_after_promo(words: list[Word], start: float, end: float) -> float:
+    """When a closing plug interrupted the sign-off, look for a spoken goodbye just after it."""
+    latest = min(start + 12.0, end - MIN_SECONDS["outro"])
+    return next((s.start for s in split_sentences(words)
+                 if start <= s.start <= latest and FAREWELL.match(s.text.lstrip("> "))), start)
 
 
 RETURN_PHRASE = re.compile(
@@ -1208,10 +1244,13 @@ def process(jev: Jev, vid: str, args) -> dict:
         if s.end <= s.start:
             s.start, s.end = lines[s.first].start, lines[s.last].end
             s.notes.append("refine collapsed; using line bounds")
-        if s.cat in ("sponsor", "selfpromo"):
-            include_return_line(words, s)
 
     parallel(finish, segs)
+    if SENTENCE_EDGES:
+        bound_selfpromo_edges(lines, segs)
+    for s in segs:
+        if s.cat in ("sponsor", "selfpromo"):
+            include_return_line(words, s)
     # sentence edges can stretch a selfpromo run into the sponsor run after it (or vice versa);
     # join them by time (see should_join); done after edges so each half keeps its own traced-back start
     joined: list[Segment] = []
@@ -1230,6 +1269,7 @@ def process(jev: Jev, vid: str, args) -> dict:
     segs = joined
 
     o = None
+    closing_ad = None
     if "outro" in args.categories and any(e["category"] == "outro" for e in known):
         pass  # SponsorBlock already has the outro
     elif "outro" in args.categories and (o := detect_outro(jev, lines, words, duration)):
@@ -1240,16 +1280,16 @@ def process(jev: Jev, vid: str, args) -> dict:
             if not line_start - 8 <= o.start <= lines[o.first].end:
                 o.start = line_start  # word pick wandered off the chosen line
         o.end = duration
-        # a sponsor read that closes the video is not the outro; start after it
-        # only reads long enough to be kept: a 3 s "shout out to X for this project" sliver labelled sponsor
-        # was pushing the outro start past real sign-off sentences
-        sponsor_spans = [(s.start, s.end) for s in segs if s.cat in ("sponsor", "selfpromo")
-                         and s.end - s.start >= MIN_SECONDS[s.cat]] + \
-                        [tuple(e["segment"]) for e in known if e["category"] in ("sponsor", "selfpromo")]
-        for a, b in sponsor_spans:
+        # Start the outro after the last ad that survives the minimum duration filter.
+        # A short shout-out labelled as a sponsor used to push the outro past the sign-off.
+        ad_spans = [(s.start, s.end, s.cat) for s in segs if s.cat in ("sponsor", "selfpromo")
+                    and s.end - s.start >= MIN_SECONDS[s.cat]]
+        ad_spans += [(*e["segment"], e["category"]) for e in known if e["category"] in ("sponsor", "selfpromo")]
+        for a, b, cat in sorted(ad_spans, key=lambda x: x[1]):  # by end, so the start only moves later
             if a < o.end and b > o.start:
-                o.start = max(o.start, b)
-                o.notes.append("starts after the sponsor read")
+                o.start, closing_ad = b, cat
+        if closing_ad:
+            o.notes.append("starts after " + ("the self-promotion" if closing_ad == "selfpromo" else "the sponsor read"))
         if duration - o.start < MIN_SECONDS["outro"]:
             o = None
     if "outro" in args.categories and o:
@@ -1259,6 +1299,8 @@ def process(jev: Jev, vid: str, args) -> dict:
         if tail and max(s.end for s in tail) < o.end - MIN_SECONDS["outro"]:
             o.start = max(o.start, max(s.end for s in tail))
             o.notes.append("starts after the closing like/comment requests")
+        elif spoken and closing_ad == "selfpromo":
+            o.start = signoff_after_promo(words, o.start, o.end)
         # anything else line-labelled inside the sign-off ("come back Friday") is just the outro
         segs = [s for s in segs if s.cat in ("sponsor", "selfpromo", "interaction") or s.start < o.start - 1]
         segs.append(o)

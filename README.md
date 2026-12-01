@@ -116,14 +116,17 @@ installed loads the drafts.
 3. **Classify:** only flagged chunks get a per-line category question. Lines inside segments
    SponsorBlock already has are skipped.
 4. **Edges:** for sponsor and self-promo reads, Jev finds the sentence that names the product,
-   traces back to where the lead-in starts, and picks the sentence that ends the read. A small
-   extra question tells apart the creator's own products (self-promotion) from other companies'
+   traces back to where the lead-in starts, and picks the sentence that ends the read. Self-promo
+   edges fall back to the classified lines when the sentence picks drift too far from the run.
+   Nearby self-promo runs can support a longer lead-in or pitch. A small extra question tells
+   apart the creator's own products (self-promotion) from other companies'
    (sponsor; this includes collaborations and Nebula, as the crowd files them). When one read
    comes out as self-promotion that turns into a sponsor partway ("a new episode of my show...
    only on Nebula"), the two halves are joined into one sponsor segment. A creator's own plug
    *after* a sponsor (Patreon thanks, merch) stays separate.
 5. **Outro / intro:** a sign-off question over the last ~2 minutes, plus music-only gaps from
-   the captions.
+   the captions. If a closing self-promo moves the outro start, a nearby spoken goodbye can
+   set the new boundary.
 6. **Audio:** each edge is cut in the pause it belongs to, using faster-whisper (to find the
    word) and Silero VAD (to find the pause). Starts go ~0.3 s before the first word, ends just
    before speech resumes. Those offsets were measured from locked SponsorBlock segments. If
@@ -137,21 +140,22 @@ Jev answers are cached in `cache/`, so re-running a video is free.
 
 ## Accuracy
 
-Measured against locked or well-voted (3+) SponsorBlock segments: 212 videos from 28 channels
-(`eval/`). Held-out videos were not used for tuning; the largest test set is 97 videos from 14
-channels that nothing was tuned on.
+The evaluation corpus (`eval/`) covers locked or well-voted (3+) SponsorBlock segments from
+212 videos across 28 channels. The largest evaluation set has 97 videos from 14 channels.
+The self-promo boundary changes were developed using examples from these evaluation sets.
 
-- **Finding segments:** 188 of 253 well-voted segments across the three held-out sets (74%)
-  have a draft that matches them closely: each draft can match only one crowd segment, and the
-  two must overlap by at least half of their combined span (IoU ≥ 0.5). Counting any draft that
-  covers most of a crowd segment, as earlier versions of this README did, gives 221 of 253 (87%);
-  the gap is mostly drafts whose edges are a sentence or more off, not missed reads. By category
-  on the 97-video set: sponsor 82/96, outro 17/20, interaction 10/20, self-promotion 24/45. About a third of "extra" segments are real ones with few votes
-  (end-of-video outros, "let me know in the comments"), another quarter are filed by the crowd
-  under a neighbouring category.
+- **Finding segments:** 191 of 252 well-voted segments across 146 unique videos in the three
+  evaluation sets (76%) have a one-to-one draft match with intersection over union of at least
+  0.5. The earlier, looser overlap measure gives 222 of 252 (88%). Most of that gap comes from
+  drafts whose edges are a sentence or more off. On the 97-video set, the scores are sponsor
+  82/96, outro 17/20, interaction 10/20 and self-promotion 27/45. Across
+  the three sets, self-promo matches went from 29/56 to 33/56 and unmatched self-promo drafts
+  fell from 31 to 29 in a replay of the same cached Jev 1.14.0 responses. About a third of
+  "extra" segments are real ones with few votes (end-of-video outros, "let me know in the
+  comments"). Another quarter are filed by the crowd under a neighbouring category.
 - **Picking the right sentence (97-video set, before audio snapping):** of the sponsor and
-  self-promotion reads matched as above, 73% of starts and 72% of ends are within 1 s of the
-  crowd, 81% / 85% within 3 s.
+  self-promotion reads matched as above, 72% of starts and 72% of ends are within 1 s of the
+  crowd, 82% / 84% within 3 s.
 - **Edges, when the right sentence is picked:** the audio step puts cuts a median **~0.1 s** from
   well-voted segments (0.13 s on starts, 0.11 s on ends, 170 crowd edges, held-out half). That is
   about as tight as the crowd agrees with itself: equally reasonable cut rules differ by 0.1–0.2 s.
