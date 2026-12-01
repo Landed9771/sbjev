@@ -13,7 +13,7 @@ in the pause between sentences, where careful SponsorBlock submitters put them.
 |---|---|
 | **Cost** | about **$0.0007 per 10 minutes** of video at Jev's $0.042 per million tokens (less if SponsorBlock already covers part of it) |
 | **Speed** | about 3–4 s per video for the Jev part, plus a few seconds for audio |
-| **Finds** | 74% of the well-voted SponsorBlock segments on held-out test videos with a close match (87% if any substantial overlap counts) |
+| **Finds** | 64–77% of the well-voted SponsorBlock segments with a close match (64% on channels it was never tuned on; see [Accuracy](#accuracy)) |
 | **Edges** | ~0.1 s from well-voted segments when the right sentence is picked; about 1 in 3 needs a one-sentence nudge (see [Accuracy](#accuracy)) |
 
 ## Requirements
@@ -146,15 +146,21 @@ Jev answers are cached in `cache/`, so re-running a video is free.
 
 ## Accuracy
 
-The evaluation corpus (`eval/`) records SponsorBlock segments, including some with few votes.
-The three dev scans cover 146 unique videos, with one video in two scans. The 55-video scan
-added 11 channels and was also used to develop these rules. Both scores are development results.
+The evaluation corpus (`eval/corpus.json`) holds locked or well-voted (3+) SponsorBlock segments
+from 312 videos on 49 channels. A draft counts as finding a crowd segment only one-to-one, in
+the same category, overlapping by at least half of their combined span (IoU ≥ 0.5). Numbers are
+caption-level (before audio snapping), Jev 1.14.0.
 
-- **Finding segments:** in cache-only Jev 1.14.0 replays before audio snapping, the three dev
-  scans went from 196/253 to 197/253 matches and from 179 to 177 unmatched drafts. The 55-video
-  scan went from 59/108 to 77/108 matches and from 112 to 100 unmatched drafts. Matches are
-  one-to-one and require the same category and intersection over union of at least 0.5. On the 97-video
-  dev scan, the scores are sponsor 84/96, outro 17/20, interaction 10/20 and self-promotion 29/45.
+- **On videos nothing was tuned on** (the honest number): 48 of 75 crowd segments (64%) on 45
+  videos from 10 channels (`scan 45 267`): sponsor 36/50, outro 8/15, self-promotion 2/7.
+  Self-promotion rules added in December made no difference on this set; it has few
+  self-promotion segments, so that part is weakly tested.
+- **On the development sets** (rules were tuned on these, so they flatter): 274 of 361 (76%),
+  e.g. sponsor 84/96, outro 17/20, interaction 10/20, self-promotion 29/45 on the 97-video set.
+  The 55-video set from 11 newer channels went from 59/108 to 77/108 with the December rules,
+  mostly from conventions that set happens to use a lot (a 3-second "this video is sponsored
+  by X" opening credit, Patreon pitches that offer early access, self-promotion → sponsor →
+  self-promotion before the outro).
 - **Picking the right sentence (97-video set, before audio snapping):** of the sponsor and
   self-promotion reads matched as above, 73% of starts and 72% of ends are within 1 s of the
   crowd, 82% / 84% within 3 s.

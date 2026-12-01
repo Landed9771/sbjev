@@ -6577,5 +6577,1058 @@
     "locked": 1
    }
   ]
+ },
+ "GyxYEYsNUn4": {
+  "channel": "@TechAltar",
+  "duration": 1051.641,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     51.333,
+     54.68
+    ],
+    "votes": 0,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     878,
+     1044.602
+    ],
+    "votes": 2,
+    "locked": 1
+   }
+  ]
+ },
+ "vso1suYiaFI": {
+  "channel": "@TechAltar",
+  "duration": 886.841,
+  "segments": [
+   {
+    "category": "intro",
+    "segment": [
+     56.614,
+     62.087
+    ],
+    "votes": 3,
+    "locked": 0
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     61.973,
+     64.64
+    ],
+    "votes": 2,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     772.133,
+     879.52
+    ],
+    "votes": 1,
+    "locked": 1
+   }
+  ]
+ },
+ "H0On5RzRhGE": {
+  "channel": "@TechAltar",
+  "duration": 559.5808,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     36.613,
+     39.56
+    ],
+    "votes": 0,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     471.813,
+     552.6
+    ],
+    "votes": 0,
+    "locked": 1
+   }
+  ]
+ },
+ "9qMHBfLPGAY": {
+  "channel": "@TechAltar",
+  "duration": 1480.612,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     43.009,
+     50.552
+    ],
+    "votes": 0,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     1353.117,
+     1480.612
+    ],
+    "votes": 1,
+    "locked": 1
+   }
+  ]
+ },
+ "gK-7TKC7kvY": {
+  "channel": "@TechAltar",
+  "duration": 1496.56,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     34.494,
+     37.023
+    ],
+    "votes": 3,
+    "locked": 0
+   }
+  ]
+ },
+ "W6pryqt1dwY": {
+  "channel": "@TechAltar",
+  "duration": 1018.56,
+  "segments": [
+   {
+    "category": "intro",
+    "segment": [
+     301.489,
+     306.764
+    ],
+    "votes": 3,
+    "locked": 0
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     306.723,
+     309.101
+    ],
+    "votes": 3,
+    "locked": 0
+   }
+  ]
+ },
+ "eNkxTjirY-Q": {
+  "channel": "@CleoAbram",
+  "duration": 1093.981,
+  "segments": [
+   {
+    "category": "intro",
+    "segment": [
+     61.858,
+     66.449
+    ],
+    "votes": 0,
+    "locked": 1
+   }
+  ]
+ },
+ "yWgHx0HE8m8": {
+  "channel": "@CleoAbram",
+  "duration": 981.221,
+  "segments": [
+   {
+    "category": "intro",
+    "segment": [
+     101.521,
+     118.452
+    ],
+    "votes": 2,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     360.568,
+     436.039
+    ],
+    "votes": 3,
+    "locked": 1
+   }
+  ]
+ },
+ "GjDlPhwsdCs": {
+  "channel": "@CleoAbram",
+  "duration": 955.021,
+  "segments": [
+   {
+    "category": "intro",
+    "segment": [
+     104.536,
+     114.628
+    ],
+    "votes": 2,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     114.366,
+     119.072
+    ],
+    "votes": 3,
+    "locked": 1
+   }
+  ]
+ },
+ "HKJC84RLhyU": {
+  "channel": "@CleoAbram",
+  "duration": 1000.521,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     571.995,
+     628.614
+    ],
+    "votes": 0,
+    "locked": 1
+   }
+  ]
+ },
+ "JQB8aNKyeao": {
+  "channel": "@StuffMadeHere",
+  "duration": 1616.0502,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     433.492,
+     445.293
+    ],
+    "votes": 6,
+    "locked": 1
+   },
+   {
+    "category": "interaction",
+    "segment": [
+     1378.924,
+     1392.214
+    ],
+    "votes": 2,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     1400.744,
+     1502.727
+    ],
+    "votes": 13,
+    "locked": 1
+   },
+   {
+    "category": "outro",
+    "segment": [
+     1597.954,
+     1616.05
+    ],
+    "votes": 1,
+    "locked": 1
+   }
+  ]
+ },
+ "vJ43DjwLPGA": {
+  "channel": "@StuffMadeHere",
+  "duration": 1626.501,
+  "segments": [
+   {
+    "category": "selfpromo",
+    "segment": [
+     827.684,
+     919.104
+    ],
+    "votes": 10,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     1478.817,
+     1603.569
+    ],
+    "votes": 7,
+    "locked": 1
+   }
+  ]
+ },
+ "dXIkUkwzTQU": {
+  "channel": "@StuffMadeHere",
+  "duration": 1400.061,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     431.822,
+     469.995
+    ],
+    "votes": 15,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     1193.083,
+     1347.506
+    ],
+    "votes": 18,
+    "locked": 1
+   },
+   {
+    "category": "outro",
+    "segment": [
+     1382.285,
+     1400.05
+    ],
+    "votes": 4,
+    "locked": 1
+   }
+  ]
+ },
+ "BO_YGcSzJdA": {
+  "channel": "@StuffMadeHere",
+  "duration": 1144.1355,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     920.488,
+     1029.862
+    ],
+    "votes": 18,
+    "locked": 1
+   }
+  ]
+ },
+ "aXfTgCCsRSg": {
+  "channel": "@StuffMadeHere",
+  "duration": 1382.601,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     1132.559,
+     1234.406
+    ],
+    "votes": 31,
+    "locked": 1
+   },
+   {
+    "category": "outro",
+    "segment": [
+     1365.066,
+     1382.601
+    ],
+    "votes": 4,
+    "locked": 1
+   }
+  ]
+ },
+ "YqywL9PkM2s": {
+  "channel": "@StuffMadeHere",
+  "duration": 1080.101,
+  "segments": [
+   {
+    "category": "interaction",
+    "segment": [
+     546.803,
+     550.124
+    ],
+    "votes": 4,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     916.439,
+     1014.262
+    ],
+    "votes": 13,
+    "locked": 1
+   }
+  ]
+ },
+ "6Uv94zhK9M0": {
+  "channel": "@ElectroBOOM",
+  "duration": 959.001,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     204.695,
+     279.6
+    ],
+    "votes": 15,
+    "locked": 0
+   }
+  ]
+ },
+ "Tuxgh8SrzbQ": {
+  "channel": "@ElectroBOOM",
+  "duration": 750.601,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     130.072,
+     202.292
+    ],
+    "votes": 14,
+    "locked": 1
+   }
+  ]
+ },
+ "nhbeaHuZMQ0": {
+  "channel": "@ElectroBOOM",
+  "duration": 678.681,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     71.13,
+     88.839
+    ],
+    "votes": 7,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     575.987,
+     668.807
+    ],
+    "votes": 7,
+    "locked": 1
+   }
+  ]
+ },
+ "kSPrY4NHqow": {
+  "channel": "@ElectroBOOM",
+  "duration": 1536.101,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     278.165,
+     355.033
+    ],
+    "votes": 4,
+    "locked": 1
+   }
+  ]
+ },
+ "lcv-M6qBsdA": {
+  "channel": "@TheB1M",
+  "duration": 844.201,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     235.469,
+     325.427
+    ],
+    "votes": 3,
+    "locked": 1
+   },
+   {
+    "category": "interaction",
+    "segment": [
+     836.09,
+     844.201
+    ],
+    "votes": 3,
+    "locked": 0
+   }
+  ]
+ },
+ "hZ4ES8mOzYg": {
+  "channel": "@KnowingBetter",
+  "duration": 3645.461,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     126.883,
+     135.667
+    ],
+    "votes": 4,
+    "locked": 0
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     198.296,
+     277.383
+    ],
+    "votes": 6,
+    "locked": 0
+   }
+  ]
+ },
+ "0ens0WjAyOc": {
+  "channel": "@KnowingBetter",
+  "duration": 4563.521,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     3777.76,
+     3843.982
+    ],
+    "votes": 4,
+    "locked": 0
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     4174.163,
+     4176.199
+    ],
+    "votes": 3,
+    "locked": 0
+   }
+  ]
+ },
+ "l5wMdJXpYAE": {
+  "channel": "@KnowingBetter",
+  "duration": 973.641,
+  "segments": [
+   {
+    "category": "intro",
+    "segment": [
+     49.065,
+     65.971
+    ],
+    "votes": 1,
+    "locked": 1
+   },
+   {
+    "category": "selfpromo",
+    "segment": [
+     925.884,
+     973.641
+    ],
+    "votes": 1,
+    "locked": 1
+   },
+   {
+    "category": "outro",
+    "segment": [
+     953.88,
+     973.641
+    ],
+    "votes": 0,
+    "locked": 1
+   }
+  ]
+ },
+ "_Y1T4djPQHc": {
+  "channel": "@GeographyNow",
+  "duration": 1264.121,
+  "segments": [
+   {
+    "category": "selfpromo",
+    "segment": [
+     91.445,
+     118.83
+    ],
+    "votes": 1,
+    "locked": 1
+   }
+  ]
+ },
+ "kWFOeEB1qcI": {
+  "channel": "@CodeBullet",
+  "duration": 1471.041,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     323.4,
+     399
+    ],
+    "votes": 10,
+    "locked": 0
+   }
+  ]
+ },
+ "oLF_mxPfL0I": {
+  "channel": "@CodeBullet",
+  "duration": 1487.321,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     31.309,
+     46.449
+    ],
+    "votes": 6,
+    "locked": 0
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     1023.38,
+     1449.65
+    ],
+    "votes": 9,
+    "locked": 0
+   }
+  ]
+ },
+ "2YdPIB7wVFk": {
+  "channel": "@CodeBullet",
+  "duration": 1078.101,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     186.157,
+     264.548
+    ],
+    "votes": 20,
+    "locked": 0
+   }
+  ]
+ },
+ "ehAStJmx_Fo": {
+  "channel": "@CodeBullet",
+  "duration": 989.981,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     176.854,
+     280.098
+    ],
+    "votes": 13,
+    "locked": 0
+   }
+  ]
+ },
+ "wesICmc48UE": {
+  "channel": "@CodeBullet",
+  "duration": 2106.001,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     412.746,
+     416.065
+    ],
+    "votes": 4,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     532.542,
+     536.6
+    ],
+    "votes": 2,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     1923.965,
+     1994.592
+    ],
+    "votes": 5,
+    "locked": 0
+   }
+  ]
+ },
+ "805SIqgDZIE": {
+  "channel": "@OverSimplified",
+  "duration": 127.6875,
+  "segments": [
+   {
+    "category": "outro",
+    "segment": [
+     108.463,
+     127.6875
+    ],
+    "votes": 0,
+    "locked": 1
+   }
+  ]
+ },
+ "hRSGxw2AQnk": {
+  "channel": "@OverSimplified",
+  "duration": 1324.041,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     223.003,
+     350.728
+    ],
+    "votes": 23,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     1292.429,
+     1308.964
+    ],
+    "votes": 8,
+    "locked": 1
+   },
+   {
+    "category": "outro",
+    "segment": [
+     1308.864,
+     1324.041
+    ],
+    "votes": 0,
+    "locked": 1
+   }
+  ]
+ },
+ "yRmOWcWdQAo": {
+  "channel": "@OverSimplified",
+  "duration": 1653.521,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     0,
+     9.769
+    ],
+    "votes": 29,
+    "locked": 1
+   },
+   {
+    "category": "selfpromo",
+    "segment": [
+     9.649,
+     25.813
+    ],
+    "votes": 20,
+    "locked": 1
+   },
+   {
+    "category": "intro",
+    "segment": [
+     190.454,
+     196.233
+    ],
+    "votes": 6,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     957.475,
+     1047.01
+    ],
+    "votes": 28,
+    "locked": 1
+   },
+   {
+    "category": "outro",
+    "segment": [
+     1639.748,
+     1653.521
+    ],
+    "votes": 2,
+    "locked": 1
+   }
+  ]
+ },
+ "QLq6GEiHqR8": {
+  "channel": "@OverSimplified",
+  "duration": 2322.521,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     0,
+     9.484
+    ],
+    "votes": 33,
+    "locked": 1
+   },
+   {
+    "category": "selfpromo",
+    "segment": [
+     9.408,
+     23.519
+    ],
+    "votes": 20,
+    "locked": 1
+   },
+   {
+    "category": "intro",
+    "segment": [
+     51.78,
+     56.394
+    ],
+    "votes": 5,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     336.47,
+     420.613
+    ],
+    "votes": 21,
+    "locked": 1
+   },
+   {
+    "category": "outro",
+    "segment": [
+     2300.539,
+     2322.521
+    ],
+    "votes": 1,
+    "locked": 1
+   }
+  ]
+ },
+ "mY3SEMTROas": {
+  "channel": "@OverSimplified",
+  "duration": 1873,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     0,
+     7.954411
+    ],
+    "votes": 55,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     122,
+     186.59
+    ],
+    "votes": 9,
+    "locked": 1
+   },
+   {
+    "category": "outro",
+    "segment": [
+     1850.176,
+     1872.041
+    ],
+    "votes": 10,
+    "locked": 1
+   }
+  ]
+ },
+ "zqllxbPWKNI": {
+  "channel": "@OverSimplified",
+  "duration": 1782,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     0,
+     10.399996
+    ],
+    "votes": 47,
+    "locked": 1
+   },
+   {
+    "category": "selfpromo",
+    "segment": [
+     9.699,
+     23.09
+    ],
+    "votes": 3,
+    "locked": 1
+   },
+   {
+    "category": "sponsor",
+    "segment": [
+     925.17035,
+     993.48486
+    ],
+    "votes": 45,
+    "locked": 1
+   },
+   {
+    "category": "outro",
+    "segment": [
+     1769.332,
+     1781.141
+    ],
+    "votes": 2,
+    "locked": 1
+   }
+  ]
+ },
+ "6TuaphP2658": {
+  "channel": "@Domics",
+  "duration": 531.341,
+  "segments": [
+   {
+    "category": "intro",
+    "segment": [
+     0,
+     4.2
+    ],
+    "votes": 0,
+    "locked": 1
+   }
+  ]
+ },
+ "JFNDRafZUn0": {
+  "channel": "@ScottTheWoz",
+  "duration": 11527.341,
+  "segments": [
+   {
+    "category": "intro",
+    "segment": [
+     11407.977,
+     11409.685
+    ],
+    "votes": 0,
+    "locked": 1
+   }
+  ]
+ },
+ "eDL4OKzql7g": {
+  "channel": "@ScottTheWoz",
+  "duration": 1294.578,
+  "segments": [
+   {
+    "category": "outro",
+    "segment": [
+     1174.887,
+     1209.401
+    ],
+    "votes": 0,
+    "locked": 1
+   },
+   {
+    "category": "outro",
+    "segment": [
+     1280.479,
+     1294.578
+    ],
+    "votes": 0,
+    "locked": 1
+   }
+  ]
+ },
+ "Q_YM6bXQG10": {
+  "channel": "@ScottTheWoz",
+  "duration": 3140.4136,
+  "segments": [
+   {
+    "category": "outro",
+    "segment": [
+     3120.32,
+     3140.4136
+    ],
+    "votes": 0,
+    "locked": 1
+   }
+  ]
+ },
+ "Orre1Is7PnA": {
+  "channel": "@ScottTheWoz",
+  "duration": 1106.2212,
+  "segments": [
+   {
+    "category": "outro",
+    "segment": [
+     1086.049,
+     1106.221
+    ],
+    "votes": 1,
+    "locked": 1
+   }
+  ]
+ },
+ "jjNca1L6CUk": {
+  "channel": "@Defunctland",
+  "duration": 6334.101,
+  "segments": [
+   {
+    "category": "intro",
+    "segment": [
+     84.225,
+     124.486
+    ],
+    "votes": 1,
+    "locked": 1
+   }
+  ]
+ },
+ "b_rjBWmc1iQ": {
+  "channel": "@Defunctland",
+  "duration": 5516.741,
+  "segments": [
+   {
+    "category": "intro",
+    "segment": [
+     293.368,
+     324.365
+    ],
+    "votes": 8,
+    "locked": 1
+   },
+   {
+    "category": "outro",
+    "segment": [
+     5429.543,
+     5516.761
+    ],
+    "votes": 8,
+    "locked": 0
+   }
+  ]
+ },
+ "MIFzsZgTS30": {
+  "channel": "@DougDoug",
+  "duration": 1673.401,
+  "segments": [
+   {
+    "category": "sponsor",
+    "segment": [
+     323,
+     337.5
+    ],
+    "votes": 12,
+    "locked": 0
+   }
+  ]
+ },
+ "dMskVizanfs": {
+  "channel": "@DougDoug",
+  "duration": 1445.881,
+  "segments": [
+   {
+    "category": "selfpromo",
+    "segment": [
+     0,
+     179.468
+    ],
+    "votes": 11,
+    "locked": 1
+   }
+  ]
  }
 }
