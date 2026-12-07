@@ -223,8 +223,10 @@ def fetch_subs(video_id: str, cookies_from: str | None) -> tuple[list[Word], flo
             flag, lang, tmpl = "--write-subs", manual_langs[0], "%(id)s.%(ext)s"
         else:
             raise RuntimeError("no captions available for this video")
+        # one track of one video: yt-dlp's (or a gateway's) pause before each subtitle file
+        # only adds ~5 s here
         ytdlp(["--skip-download", "--load-info-json", str(info_path), flag, "--sub-langs", lang,
-               "--sub-format", "json3", "-o", str(d / tmpl)])
+               "--sub-format", "json3", "--sleep-subtitles", "0", "-o", str(d / tmpl)])
     info = json.loads(info_path.read_text(encoding="utf-8"))
     duration = float(info.get("duration") or 0)
     title = info.get("title", video_id)
@@ -1388,6 +1390,24 @@ def audio_worker(args):
 
 
 def process(jev: Jev, vid: str, args) -> dict:
+    from concurrent.futures import ThreadPoolExecutor
+    t0 = time.time()
+    side = ThreadPoolExecutor(max_workers=3)  # work that doesn't wait on the segment search
+    lap = lambda what: print(f"    {what} after {time.time() - t0:.1f}s", file=sys.stderr)  # noqa: E731
+    try:
+        return _process(jev, vid, args, side, lap)
+    finally:
+        side.shutdown(wait=False, cancel_futures=True)
+
+
+def _process(jev: Jev, vid: str, args, side, lap) -> dict:
+    # what SponsorBlock already has: 29 of 30 eval videos already had their sponsor read, and
+    # re-detecting it only to drop it as "already on SponsorBlock" was most of the spend.
+    # Looked up while the captions download.
+    known_job = None if getattr(args, "ignore_existing", False) else \
+        side.submit(existing_segments, vid, args.categories)
+    if not args.no_audio:
+        audio_worker(args).warm()  # Whisper takes ~8 s to load; do it while Jev works
     words, duration, title, word_timed, music = fetch_subs(vid, args.cookies_from_browser)
     if not args.no_audio:
         # fetch the audio (and low-res video for scene cuts) in the background while Jev works;
@@ -1398,10 +1418,24 @@ def process(jev: Jev, vid: str, args) -> dict:
                          args=(not getattr(args, "no_scene_cuts", False),), daemon=True).start()
     lines = group_lines(words, duration)
     print(f"\n== {title}  [{vid}]  {fmt(duration)}, {len(lines)} lines", file=sys.stderr)
+    lap("captions")
     line_cats = [c for c in args.categories if c in LINE_CATS]
-    # what SponsorBlock already has: 29 of 30 eval videos already had their sponsor read, and
-    # re-detecting it only to drop it as "already on SponsorBlock" was most of the spend
-    known = [] if getattr(args, "ignore_existing", False) else existing_segments(vid, args.categories)
+    known = known_job.result() if known_job else []
+
+    # the outro and highlight questions only read the transcript, so they run next to the
+    # segment search instead of after it
+    def outro_job():
+        o = detect_outro(jev, lines, words, duration)
+        if o and word_timed and not args.no_refine and not any(n.startswith("no speech") for n in o.notes):
+            line_start = o.start
+            refine(jev, lines, o)
+            if not line_start - 8 <= o.start <= lines[o.first].end:
+                o.start = line_start  # word pick wandered off the chosen line
+        return o
+    outro_future = side.submit(outro_job) if "outro" in args.categories \
+        and not any(e["category"] == "outro" for e in known) else None
+    highlight_future = side.submit(detect_highlight, jev, lines, title) if "poi_highlight" in args.categories \
+        and not any(e["category"] == "poi_highlight" for e in known) else None
     known_spans = [tuple(e["segment"]) for e in known if e["category"] in LINE_CATS]
     covered = lambda i: any(a + 1 <= lines[i].start and lines[i].end <= b - 1 for a, b in known_spans)  # noqa: E731
     if getattr(args, "skip_known", False):
@@ -1529,13 +1563,8 @@ def process(jev: Jev, vid: str, args) -> dict:
     closing_ad = None
     if "outro" in args.categories and any(e["category"] == "outro" for e in known):
         pass  # SponsorBlock already has the outro
-    elif "outro" in args.categories and (o := detect_outro(jev, lines, words, duration)):
+    elif "outro" in args.categories and outro_future and (o := outro_future.result()):
         spoken = not any(n.startswith("no speech") for n in o.notes)
-        if word_timed and not args.no_refine and spoken:
-            line_start = o.start
-            refine(jev, lines, o)
-            if not line_start - 8 <= o.start <= lines[o.first].end:
-                o.start = line_start  # word pick wandered off the chosen line
         o.end = duration
         ads = [s for s in segs if s.cat in ("sponsor", "selfpromo") and s.end - s.start >= s.min_seconds]
         last_ad = max(ads, key=lambda s: s.last, default=None)
@@ -1591,12 +1620,12 @@ def process(jev: Jev, vid: str, args) -> dict:
     if "sponsor" in args.categories:
         ads = [(s.start, s.end) for s in segs if s.cat == "sponsor"]
         segs += [t for t in tags if not any(a - 1 <= t.start and t.end <= b + 1 for a, b in ads)]
-    if "poi_highlight" in args.categories and not any(e["category"] == "poi_highlight" for e in known) \
-            and (hl := detect_highlight(jev, lines, title)):
+    if highlight_future and (hl := highlight_future.result()):
         segs.append(hl)
     segs.sort(key=lambda s: s.start)
     segs = [s for s in segs if s.end - s.start >= s.min_seconds or "Nebula\" plug" in " ".join(s.notes)]
 
+    lap("segments")
     if segs and not args.no_audio:
         print(f"    snapping {len(segs)} segment(s) to the audio", file=sys.stderr)
         edges = []
@@ -1646,6 +1675,8 @@ def process(jev: Jev, vid: str, args) -> dict:
         if s.cat != "poi_highlight" and s.end >= duration - 1.5:
             s.end = duration + 1.0
 
+    if segs and not args.no_audio:
+        lap("audio snapping")
     existing = known if not getattr(args, "ignore_existing", False) else existing_segments(vid, args.categories)
     fresh = []
     for s in segs:

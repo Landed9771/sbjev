@@ -12,7 +12,7 @@ in the pause between sentences, where careful SponsorBlock submitters put them.
 | | |
 |---|---|
 | **Cost** | about **$0.0007 per 10 minutes** of video at Jev's $0.042 per million tokens (less if SponsorBlock already covers part of it) |
-| **Speed** | about 3–4 s per video for the Jev part, plus a few seconds for audio |
+| **Speed** | about 25–40 s per video from click to drafts: ~8 s captions, 3–4 s Jev, the rest audio downloads and snapping |
 | **Finds** | 64–77% of the well-voted SponsorBlock segments with a close match (64% on channels it was never tuned on; see [Accuracy](#accuracy)) |
 | **Edges** | ~0.1 s from well-voted segments when the right sentence is picked; about 1 in 3 needs a one-sentence nudge (see [Accuracy](#accuracy)) |
 
@@ -138,7 +138,9 @@ installed loads the drafts.
    before speech resumes. Those offsets were measured from locked SponsorBlock segments. If
    the editor made a visual cut inside that pause, the edge goes on that frame instead
    (`scene_cuts`; it needs the whole video at the lowest quality, a few MB, downloaded in the
-   background while Jev works).
+   background while Jev works). YouTube often throttles that download, so if it isn't done
+   ~10 s after the audio is, the edges are placed without it; a later run of the same video
+   uses it.
 7. **Import link:** new segments are put in the `#segments=` link SponsorBlock reads; segments
    already on SponsorBlock are left out.
 

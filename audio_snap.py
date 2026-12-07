@@ -21,6 +21,18 @@ from types import SimpleNamespace
 import numpy as np
 
 SR = 16000
+VIDEO_WAIT = 10.0  # seconds snapping waits for the scene-cut video before going without it
+STALE = 600.0  # a .downloading marker older than this was left by a run that exited mid-download
+
+
+def _busy(folder: Path, video_id: str) -> bool:
+    """A prefetch of this video is running (its marker exists and isn't stale)."""
+    import time
+    marker = folder / f"{video_id}.downloading"
+    try:
+        return time.time() - marker.stat().st_mtime < STALE
+    except OSError:
+        return False
 FRAME = 512 / SR  # Silero VAD frame, 32 ms
 _MODELS: list = []  # [whisper, vad]
 
@@ -48,10 +60,11 @@ class AudioSnapper:
         jobs = [(self.dir, self._download_audio)]
         if video:
             jobs.append((self.dir.parent / "video", self._download_video))
-        for folder, download in jobs:
+
+        def run(folder: Path, download) -> None:
             folder.mkdir(parents=True, exist_ok=True)
-            if self._found(folder):
-                continue
+            if self._found(folder) or _busy(folder, self.video_id):
+                return
             marker = folder / f"{self.video_id}.downloading"
             try:
                 marker.touch()
@@ -61,13 +74,31 @@ class AudioSnapper:
             finally:
                 marker.unlink(missing_ok=True)
 
+        # side by side: the video is throttled far more often than the audio, and the audio
+        # is what snapping can't do without
+        threads = [threading.Thread(target=run, args=job, daemon=True) for job in jobs]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+    def _source(self, fresh: bool = False) -> list[str]:
+        """Where yt-dlp gets the stream URLs from. The info JSON fetch_subs just wrote already
+        has them (they stay valid for ~6 h), which skips a whole page extraction (~8 s of an
+        11 s audio download); an older file, or a retry after a 403, extracts again."""
+        import time
+        info = self.dir.parent / "subs" / f"{self.video_id}.info.json"
+        if not fresh and info.exists() and time.time() - info.stat().st_mtime < 3 * 3600:
+            return ["--load-info-json", str(info)]
+        return [f"https://www.youtube.com/watch?v={self.video_id}"]
+
     @staticmethod
     def _wait_for_prefetch(folder: Path, video_id: str, limit: float = 180.0) -> None:
         """The main process starts these downloads early (prefetch); if one is still running,
         wait for it instead of starting a second copy of the same download."""
         import time
         deadline = time.time() + limit
-        while any(folder.glob(f"{video_id}.*.part")) or (folder / f"{video_id}.downloading").exists():
+        while _busy(folder, video_id):
             if time.time() > deadline:
                 break
             time.sleep(0.5)
@@ -77,10 +108,14 @@ class AudioSnapper:
 
     def _audio_file(self) -> Path:
         if self._src is None:
+            import time
+            t = time.time()
             self._wait_for_prefetch(self.dir, self.video_id)
             if not self._found(self.dir):
                 self._download_audio()
             self._src = self._found(self.dir)[0]
+            if time.time() - t > 1:
+                print(f"    waited {time.time() - t:.1f}s for the audio download", file=sys.stderr)
         return self._src
 
     def _download_audio(self) -> None:
@@ -88,15 +123,15 @@ class AudioSnapper:
         # one is tagged "original" and is the only one that matches the captions
         from sbjev import ytdlp_cmd  # one place decides yt-dlp vs. a local gateway
         ytdlp = ytdlp_cmd()
-        cmd = ytdlp + ["-q", "--no-warnings", "-f", "ba[format_note*=original]/ba",
-                       "--retries", "10", "--fragment-retries", "10", "-o",
-                       str(self.dir / "%(id)s.%(ext)s"), f"https://www.youtube.com/watch?v={self.video_id}"]
+        base = ytdlp + ["-q", "--no-warnings", "-f", "ba[format_note*=original]/ba",
+                        "--retries", "10", "--fragment-retries", "10", "-o", str(self.dir / "%(id)s.%(ext)s")]
         if not shutil.which("deno") and shutil.which("node"):  # JS runtime; yt-dlp defaults to deno
-            cmd[len(ytdlp):len(ytdlp)] = ["--js-runtimes", "node"]
+            base[len(ytdlp):len(ytdlp)] = ["--js-runtimes", "node"]
         if self.cookies_from:
-            cmd[len(ytdlp):len(ytdlp)] = ["--cookies-from-browser", self.cookies_from]
+            base[len(ytdlp):len(ytdlp)] = ["--cookies-from-browser", self.cookies_from]
         r = None
-        for _ in range(3):  # googlevideo sometimes 403s mid-download; a fresh URL usually works
+        for attempt in range(3):  # googlevideo sometimes 403s mid-download; a fresh URL usually works
+            cmd = base + self._source(fresh=attempt > 0)
             r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode == 0 and self._found(self.dir):
                 return
@@ -228,22 +263,34 @@ class AudioSnapper:
         stall on googlevideo, sometimes for minutes."""
         vdir = self.dir.parent / "video"
         vdir.mkdir(exist_ok=True)
-        self._wait_for_prefetch(vdir, self.video_id)
-        if not self._found(vdir):
-            self._download_video()
+        # YouTube often throttles video-only streams to ~60 KB/s through the tunnel (a 5 MB file
+        # took 3 min), so don't hold the results for it: scene cuts are a small refinement. The
+        # prefetch keeps going and a later run of the same video gets them.
+        import time
+        t = time.time()
+        self._wait_for_prefetch(vdir, self.video_id, limit=VIDEO_WAIT)
+        if not self._found(vdir) and not _busy(vdir, self.video_id):
+            try:
+                self._download_video(timeout=VIDEO_WAIT)
+            except subprocess.TimeoutExpired:
+                pass
         got = self._found(vdir)
+        if got and time.time() - t > 1:
+            print(f"    waited {time.time() - t:.1f}s for the scene-cut video", file=sys.stderr)
+        if not got:
+            print("    scene cuts skipped: the video download is still running", file=sys.stderr)
         return got[0] if got else None
 
-    def _download_video(self) -> None:
+    def _download_video(self, timeout: float = 600) -> None:
         vdir = self.dir.parent / "video"
         vdir.mkdir(exist_ok=True)
         from sbjev import ytdlp_cmd  # one place decides yt-dlp vs. a local gateway
         ytdlp = ytdlp_cmd()
         cmd = ytdlp + ["-q", "--no-warnings", "-f", "wv[ext=mp4]/wv", "--retries", "5",
-                       "-o", str(vdir / "%(id)s.%(ext)s"), f"https://www.youtube.com/watch?v={self.video_id}"]
+                       "-o", str(vdir / "%(id)s.%(ext)s")] + self._source()
         if self.cookies_from:
             cmd[len(ytdlp):len(ytdlp)] = ["--cookies-from-browser", self.cookies_from]
-        subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
 
     def _scene_cuts(self, a: float, b: float) -> list[tuple[float, float]]:
         """[(time, score)] of visual scene changes between a and b (ffmpeg scdet, local)."""
@@ -303,6 +350,14 @@ def _worker_main() -> None:
     sys.stdout = sys.stderr  # library chatter must not corrupt the protocol stream
     for line in sys.stdin:
         req = json.loads(line)
+        if req.get("warm"):  # load the models now, while the caller is still busy with Jev
+            try:
+                AudioSnapper._models()
+                proto.write(json.dumps({"ok": True}) + "\n")
+            except Exception as e:
+                proto.write(json.dumps({"error": f"{type(e).__name__}: {e}"}) + "\n")
+            proto.flush()
+            continue
         try:
             words = [SimpleNamespace(text=w, t=t) for w, t in req["words"]]
             snapper = AudioSnapper(req["video_id"], Path(req["cache"]), req["duration"], req.get("cookies"),
@@ -324,23 +379,46 @@ class SnapWorker:
         self.timer: threading.Timer | None = None
         self.lock = threading.Lock()
 
+    def _ensure(self) -> None:
+        if self.timer:
+            self.timer.cancel()
+        if self.proc is None or self.proc.poll() is not None:
+            self.proc = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--worker"],
+                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                                         encoding="utf-8")
+
+    def _rearm(self) -> None:
+        self.timer = threading.Timer(self.idle, self.stop)
+        self.timer.daemon = True
+        self.timer.start()
+
+    def warm(self) -> None:
+        """Start the worker and load Whisper (~8 s cold) in the background, so the model is
+        ready by the time Jev has found the segments. Errors surface on the real request."""
+        def go():
+            with self.lock:
+                self._ensure()
+                if self.proc.stdin is None:
+                    return
+                try:
+                    self.proc.stdin.write(json.dumps({"warm": True}) + "\n")
+                    self.proc.stdin.flush()
+                    self.proc.stdout.readline()
+                except Exception:
+                    pass
+                self._rearm()
+        threading.Thread(target=go, daemon=True).start()
+
     def snap(self, video_id: str, cache: Path, duration: float, cookies: str | None,
              edges: list[tuple[float, str]], words: list, scene_cuts: bool = False) -> list[tuple[float, str | None]]:
         with self.lock:
-            if self.timer:
-                self.timer.cancel()
-            if self.proc is None or self.proc.poll() is not None:
-                self.proc = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--worker"],
-                                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-                                             encoding="utf-8")
+            self._ensure()
             req = {"video_id": video_id, "cache": str(cache), "duration": duration, "cookies": cookies,
                    "edges": edges, "words": [[w.text, w.t] for w in words], "scene_cuts": scene_cuts}
             self.proc.stdin.write(json.dumps(req) + "\n")
             self.proc.stdin.flush()
             line = self.proc.stdout.readline()
-            self.timer = threading.Timer(self.idle, self.stop)
-            self.timer.daemon = True
-            self.timer.start()
+            self._rearm()
         if not line:
             raise RuntimeError("audio worker exited unexpectedly")
         res = json.loads(line)
